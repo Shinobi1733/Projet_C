@@ -15,7 +15,8 @@ typedef struct stack
 } stack;
 
 //void means no parameters while stack *stack_new() means unspecified number of arguments
-stack *stack_new(void) {
+stack *stack_new(void)
+{
     stack *s = malloc(sizeof(stack));
     if (s == NULL) {
         return NULL;
@@ -24,13 +25,15 @@ stack *stack_new(void) {
     s->stack_size = 0;
     return s;
 }
-void *stack_top(stack *s) {
+void *stack_top(stack *s)
+{
     if (s == NULL || s->last_element == NULL) {
         return NULL;
     }
     return s->last_element->data;
 }
-void *stack_pop(stack *s) {
+void *stack_pop(stack *s)
+{
     if ( s == NULL || s->last_element == NULL) {
         return NULL;
     }
@@ -41,7 +44,8 @@ void *stack_pop(stack *s) {
     s->stack_size -= 1;
     return data;
 }
-int stack_push(stack *s, void *data) {
+int stack_push(stack *s, void *data)
+{
     if (s == NULL || data == NULL) {
         return 0;
     }
@@ -55,17 +59,20 @@ int stack_push(stack *s, void *data) {
     s->stack_size += 1;
     return 1;
 }
-unsigned stack_size(stack *s) {
+unsigned stack_size(stack *s)
+{
     if (s == NULL) {
         return 0;
     }
     return s->stack_size;
 }
-int stack_is_empty(stack *s) {
+int stack_is_empty(stack *s)
+{
     return s == NULL || s->stack_size == 0;
 }
 //Be carful the data in element need to be freed manually || USE this only if you didnt create the data using malloc
-void stack_free(stack *s) {
+void stack_free(stack *s)
+{
     if (s == NULL) {
         return;
     }
