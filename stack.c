@@ -2,7 +2,8 @@
 
 #include <stdlib.h>
 
-typedef struct element {
+typedef struct element
+{
     void *data;
     struct element *next;
 } element;
