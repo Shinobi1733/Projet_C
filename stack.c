@@ -1,5 +1,4 @@
 #include "stack.h"
-
 #include <stdlib.h>
 
 typedef struct element
@@ -14,6 +13,7 @@ typedef struct stack
     unsigned stack_size;
 } stack;
 
+// free() can handle a NULL
 //void means no parameters while stack *stack_new() means unspecified number of arguments
 stack *stack_new(void)
 {
@@ -25,13 +25,15 @@ stack *stack_new(void)
     s->stack_size = 0;
     return s;
 }
-void *stack_top(stack *s)
+
+void *stack_top(const stack *s)
 {
     if (s == NULL || s->last_element == NULL) {
         return NULL;
     }
     return s->last_element->data;
 }
+//Be carful you need to manage the heap deallocation alone
 void *stack_pop(stack *s)
 {
     if ( s == NULL || s->last_element == NULL) {
@@ -44,9 +46,10 @@ void *stack_pop(stack *s)
     s->stack_size -= 1;
     return data;
 }
+//BE carful data need to be in the heap , this is means that you need to allocated it using malloc . data can be NULL
 int stack_push(stack *s, void *data)
 {
-    if (s == NULL || data == NULL) {
+    if (s == NULL) {
         return 0;
     }
     element *e = malloc(sizeof(element));
@@ -59,18 +62,20 @@ int stack_push(stack *s, void *data)
     s->stack_size += 1;
     return 1;
 }
-unsigned stack_size(stack *s)
+
+unsigned stack_size(const stack *s)
 {
     if (s == NULL) {
         return 0;
     }
     return s->stack_size;
 }
-int stack_is_empty(stack *s)
+
+int stack_is_empty(const stack *s)
 {
     return s == NULL || s->stack_size == 0;
 }
-//Be carful the data in element need to be freed manually || USE this only if you didn't create the data using malloc
+//Be carful this functions free the data and the elements from the heap
 void stack_free(stack *s)
 {
     if (s == NULL) {
@@ -79,9 +84,9 @@ void stack_free(stack *s)
     element *curr = s->last_element;
     while (curr!=NULL) {
         element *next = curr->next;
+        free(curr->data);
         free(curr);
         curr = next;
     }
     free(s);
 }
-//Go touch some grass bro
