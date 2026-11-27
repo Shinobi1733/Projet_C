@@ -5,4 +5,6 @@ set(CMAKE_C_STANDARD 11)
 
 add_executable(Projet_C main.c
         stack.c
-        stack.h)
+        stack.h
+        queue.c
+        queue.h)

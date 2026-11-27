@@ -1,3 +1,6 @@
+//
+// Created by amin on 11/27/2026.
+//
 #include "stack.h"
 #include <stdlib.h>
 
