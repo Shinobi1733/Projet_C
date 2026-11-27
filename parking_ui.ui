@@ -1,17 +1,16 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Created with Cambalache 1.0.3 -->
 <!--
   Smart Parking Management System - GTK4 Interface Definition (GtkBuilder XML)
   Project: Gestion Intelligente d'un Parking (ENSI) - Version 2 with Multi-Block Cartography
 -->
 <interface>
+  <!-- interface-name parking_ui.ui -->
   <requires lib="gtk" version="4.0"/>
-
   <object class="GtkApplicationWindow" id="main_window">
-    <property name="title">Smart Parking - Gestion Intelligente de Parking</property>
-    <property name="default-width">1024</property>
     <property name="default-height">720</property>
-
-    <!-- HeaderBar -->
+    <property name="default-width">1024</property>
+    <property name="title">Smart Parking - Gestion Intelligente de Parking</property>
     <child type="titlebar">
       <object class="GtkHeaderBar" id="header_bar">
         <child type="title">
@@ -27,68 +26,66 @@
         </child>
       </object>
     </child>
-
-    <!-- Main Container -->
     <child>
       <object class="GtkBox" id="main_container">
+        <property name="margin-bottom">12</property>
+        <property name="margin-end">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-top">12</property>
         <property name="orientation">vertical</property>
         <property name="spacing">12</property>
-        <property name="margin-top">12</property>
-        <property name="margin-bottom">12</property>
-        <property name="margin-start">12</property>
-        <property name="margin-end">12</property>
-
-        <!-- Status Summary Bar -->
         <child>
           <object class="GtkBox" id="status_bar">
+            <property name="homogeneous">True</property>
             <property name="orientation">horizontal</property>
             <property name="spacing">16</property>
-            <property name="homogeneous">True</property>
-
-            <!-- Total Capacity -->
             <child>
               <object class="GtkFrame" id="frame_total">
                 <child>
                   <object class="GtkBox">
+                    <property name="margin-bottom">8</property>
+                    <property name="margin-top">8</property>
                     <property name="orientation">vertical</property>
                     <property name="spacing">4</property>
-                    <property name="margin-top">8</property>
-                    <property name="margin-bottom">8</property>
                     <child>
                       <object class="GtkLabel">
                         <property name="label">Capacité Totale</property>
-                        <style><class name="dim-label"/></style>
+                        <style>
+                          <class name="dim-label"/>
+                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_total_spots">
-                        <property name="label">100</property>
-                        <style><class name="title-1"/></style>
+                        <property name="label">0</property>
+                        <style>
+                          <class name="title-1"/>
+                        </style>
                       </object>
                     </child>
                   </object>
                 </child>
               </object>
             </child>
-
-            <!-- Available Spots -->
             <child>
               <object class="GtkFrame" id="frame_available">
                 <child>
                   <object class="GtkBox">
+                    <property name="margin-bottom">8</property>
+                    <property name="margin-top">8</property>
                     <property name="orientation">vertical</property>
                     <property name="spacing">4</property>
-                    <property name="margin-top">8</property>
-                    <property name="margin-bottom">8</property>
                     <child>
                       <object class="GtkLabel">
                         <property name="label">Places Disponibles</property>
-                        <style><class name="dim-label"/></style>
+                        <style>
+                          <class name="dim-label"/>
+                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_avail_spots">
-                        <property name="label">42</property>
+                        <property name="label">0</property>
                         <style>
                           <class name="title-1"/>
                           <class name="success"/>
@@ -99,25 +96,25 @@
                 </child>
               </object>
             </child>
-
-            <!-- Occupied Spots -->
             <child>
               <object class="GtkFrame" id="frame_occupied">
                 <child>
                   <object class="GtkBox">
+                    <property name="margin-bottom">8</property>
+                    <property name="margin-top">8</property>
                     <property name="orientation">vertical</property>
                     <property name="spacing">4</property>
-                    <property name="margin-top">8</property>
-                    <property name="margin-bottom">8</property>
                     <child>
                       <object class="GtkLabel">
                         <property name="label">Places Occupées</property>
-                        <style><class name="dim-label"/></style>
+                        <style>
+                          <class name="dim-label"/>
+                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_occupied_spots">
-                        <property name="label">58</property>
+                        <property name="label">0</property>
                         <style>
                           <class name="title-1"/>
                           <class name="warning"/>
@@ -128,25 +125,25 @@
                 </child>
               </object>
             </child>
-
-            <!-- Waiting Queue -->
             <child>
               <object class="GtkFrame" id="frame_queue">
                 <child>
                   <object class="GtkBox">
+                    <property name="margin-bottom">8</property>
+                    <property name="margin-top">8</property>
                     <property name="orientation">vertical</property>
                     <property name="spacing">4</property>
-                    <property name="margin-top">8</property>
-                    <property name="margin-bottom">8</property>
                     <child>
                       <object class="GtkLabel">
                         <property name="label">File d'Attente</property>
-                        <style><class name="dim-label"/></style>
+                        <style>
+                          <class name="dim-label"/>
+                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_queue_count">
-                        <property name="label">3 Véhicules</property>
+                        <property name="label">0 Véhicules</property>
                         <style>
                           <class name="title-1"/>
                           <class name="error"/>
@@ -157,31 +154,21 @@
                 </child>
               </object>
             </child>
-
           </object>
         </child>
-
-        <!-- Main Views (GtkStack) -->
         <child>
           <object class="GtkStack" id="main_stack">
             <property name="transition-type">slide-left-right</property>
-
-            <!-- Tab 1: Multi-Block Cartography -->
             <child>
               <object class="GtkStackPage">
-                <property name="name">page_parking</property>
-                <property name="title">Cartographie Parking</property>
                 <property name="child">
                   <object class="GtkBox" id="box_parking">
                     <property name="orientation">vertical</property>
                     <property name="spacing">12</property>
-                    
-                    <!-- Header & Block Switcher Toolbar -->
                     <child>
                       <object class="GtkBox" id="box_parking_header">
                         <property name="orientation">horizontal</property>
                         <property name="spacing">12</property>
-                        
                         <child>
                           <object class="GtkLabel">
                             <property name="label">Visualisation par Bloc :</property>
@@ -191,29 +178,21 @@
                             </style>
                           </object>
                         </child>
-                        
-                        <!-- Block Switcher Menu (Same style as top window switcher) -->
                         <child>
                           <object class="GtkStackSwitcher" id="blocks_stack_switcher">
-                            <property name="stack">blocks_stack</property>
-                            <property name="hexpand">False</property>
                             <property name="halign">start</property>
+                            <property name="hexpand">False</property>
+                            <property name="stack">blocks_stack</property>
                           </object>
                         </child>
                       </object>
                     </child>
-
-                    <!-- Sub-Stack for Individual Blocks -->
                     <child>
                       <object class="GtkStack" id="blocks_stack">
                         <property name="transition-type">crossfade</property>
                         <property name="vexpand">True</property>
-
-                        <!-- Bloc A -->
                         <child>
                           <object class="GtkStackPage">
-                            <property name="name">page_block_A</property>
-                            <property name="title">Bloc A</property>
                             <property name="child">
                               <object class="GtkBox">
                                 <property name="orientation">vertical</property>
@@ -222,29 +201,27 @@
                                   <object class="GtkLabel">
                                     <property name="label">Places du Bloc A (Entrée Principale)</property>
                                     <property name="xalign">0</property>
-                                    <style><class name="dim-label"/></style>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
                                   </object>
                                 </child>
                                 <child>
                                   <object class="GtkScrolledWindow">
                                     <property name="vexpand">True</property>
                                     <child>
-                                      <object class="GtkGridView" id="grid_block_A">
-                                        <!-- Populated dynamically via C controller -->
-                                      </object>
+                                      <object class="GtkGridView" id="grid_block_A"/>
                                     </child>
                                   </object>
                                 </child>
                               </object>
                             </property>
+                            <property name="name">page_block_A</property>
+                            <property name="title">Bloc A</property>
                           </object>
                         </child>
-
-                        <!-- Bloc B -->
                         <child>
                           <object class="GtkStackPage">
-                            <property name="name">page_block_B</property>
-                            <property name="title">Bloc B</property>
                             <property name="child">
                               <object class="GtkBox">
                                 <property name="orientation">vertical</property>
@@ -253,29 +230,27 @@
                                   <object class="GtkLabel">
                                     <property name="label">Places du Bloc B (Zone Abonnés / VIP)</property>
                                     <property name="xalign">0</property>
-                                    <style><class name="dim-label"/></style>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
                                   </object>
                                 </child>
                                 <child>
                                   <object class="GtkScrolledWindow">
                                     <property name="vexpand">True</property>
                                     <child>
-                                      <object class="GtkGridView" id="grid_block_B">
-                                        <!-- Populated dynamically via C controller -->
-                                      </object>
+                                      <object class="GtkGridView" id="grid_block_B"/>
                                     </child>
                                   </object>
                                 </child>
                               </object>
                             </property>
+                            <property name="name">page_block_B</property>
+                            <property name="title">Bloc B</property>
                           </object>
                         </child>
-
-                        <!-- Bloc C -->
                         <child>
                           <object class="GtkStackPage">
-                            <property name="name">page_block_C</property>
-                            <property name="title">Bloc C</property>
                             <property name="child">
                               <object class="GtkBox">
                                 <property name="orientation">vertical</property>
@@ -284,29 +259,27 @@
                                   <object class="GtkLabel">
                                     <property name="label">Places du Bloc C (Motos &amp; Deux-roues)</property>
                                     <property name="xalign">0</property>
-                                    <style><class name="dim-label"/></style>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
                                   </object>
                                 </child>
                                 <child>
                                   <object class="GtkScrolledWindow">
                                     <property name="vexpand">True</property>
                                     <child>
-                                      <object class="GtkGridView" id="grid_block_C">
-                                        <!-- Populated dynamically via C controller -->
-                                      </object>
+                                      <object class="GtkGridView" id="grid_block_C"/>
                                     </child>
                                   </object>
                                 </child>
                               </object>
                             </property>
+                            <property name="name">page_block_C</property>
+                            <property name="title">Bloc C</property>
                           </object>
                         </child>
-
-                        <!-- Bloc D -->
                         <child>
                           <object class="GtkStackPage">
-                            <property name="name">page_block_D</property>
-                            <property name="title">Bloc D</property>
                             <property name="child">
                               <object class="GtkBox">
                                 <property name="orientation">vertical</property>
@@ -315,56 +288,51 @@
                                   <object class="GtkLabel">
                                     <property name="label">Places du Bloc D (Utilitaires &amp; Camions)</property>
                                     <property name="xalign">0</property>
-                                    <style><class name="dim-label"/></style>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
                                   </object>
                                 </child>
                                 <child>
                                   <object class="GtkScrolledWindow">
                                     <property name="vexpand">True</property>
                                     <child>
-                                      <object class="GtkGridView" id="grid_block_D">
-                                        <!-- Populated dynamically via C controller -->
-                                      </object>
+                                      <object class="GtkGridView" id="grid_block_D"/>
                                     </child>
                                   </object>
                                 </child>
                               </object>
                             </property>
+                            <property name="name">page_block_D</property>
+                            <property name="title">Bloc D</property>
                           </object>
                         </child>
-
                       </object>
                     </child>
-
                   </object>
                 </property>
+                <property name="name">page_parking</property>
+                <property name="title">Cartographie Parking</property>
               </object>
             </child>
-
-            <!-- Tab 2: Entrées & Sorties -->
             <child>
               <object class="GtkStackPage">
-                <property name="name">page_movements</property>
-                <property name="title">Entrées &amp; Sorties</property>
                 <property name="child">
                   <object class="GtkBox" id="box_movements">
+                    <property name="homogeneous">True</property>
                     <property name="orientation">horizontal</property>
                     <property name="spacing">16</property>
-                    <property name="homogeneous">True</property>
-
-                    <!-- Form: Check-In (Entrée) -->
                     <child>
                       <object class="GtkFrame">
                         <property name="label">Enregistrer une Entrée (Check-In)</property>
                         <child>
                           <object class="GtkBox">
+                            <property name="margin-bottom">12</property>
+                            <property name="margin-end">12</property>
+                            <property name="margin-start">12</property>
+                            <property name="margin-top">12</property>
                             <property name="orientation">vertical</property>
                             <property name="spacing">10</property>
-                            <property name="margin-top">12</property>
-                            <property name="margin-bottom">12</property>
-                            <property name="margin-start">12</property>
-                            <property name="margin-end">12</property>
-
                             <child>
                               <object class="GtkLabel">
                                 <property name="label">Immatriculation du véhicule</property>
@@ -376,7 +344,6 @@
                                 <property name="placeholder-text">Ex: 123-TN-4567</property>
                               </object>
                             </child>
-
                             <child>
                               <object class="GtkLabel">
                                 <property name="label">Type de Véhicule</property>
@@ -397,31 +364,29 @@
                                 </property>
                               </object>
                             </child>
-
                             <child>
                               <object class="GtkButton" id="btn_checkin">
                                 <property name="label">Attribuer une Place &amp; Entrer</property>
-                                <style><class name="suggested-action"/></style>
+                                <style>
+                                  <class name="suggested-action"/>
+                                </style>
                               </object>
                             </child>
                           </object>
                         </child>
                       </object>
                     </child>
-
-                    <!-- Form: Check-Out (Sortie) -->
                     <child>
                       <object class="GtkFrame">
                         <property name="label">Enregistrer une Sortie (Check-Out)</property>
                         <child>
                           <object class="GtkBox">
+                            <property name="margin-bottom">12</property>
+                            <property name="margin-end">12</property>
+                            <property name="margin-start">12</property>
+                            <property name="margin-top">12</property>
                             <property name="orientation">vertical</property>
                             <property name="spacing">10</property>
-                            <property name="margin-top">12</property>
-                            <property name="margin-bottom">12</property>
-                            <property name="margin-start">12</property>
-                            <property name="margin-end">12</property>
-
                             <child>
                               <object class="GtkLabel">
                                 <property name="label">Immatriculation ou N° Place</property>
@@ -433,82 +398,79 @@
                                 <property name="placeholder-text">Ex: 123-TN-4567 ou Place A-12</property>
                               </object>
                             </child>
-
                             <child>
                               <object class="GtkLabel" id="lbl_exit_summary">
                                 <property name="label">Durée: - | Tarif: 0.000 TND</property>
                                 <property name="xalign">0</property>
-                                <style><class name="dim-label"/></style>
+                                <style>
+                                  <class name="dim-label"/>
+                                </style>
                               </object>
                             </child>
-
                             <child>
                               <object class="GtkButton" id="btn_checkout">
                                 <property name="label">Libérer la Place &amp; Facturer</property>
-                                <style><class name="destructive-action"/></style>
+                                <style>
+                                  <class name="destructive-action"/>
+                                </style>
                               </object>
                             </child>
                           </object>
                         </child>
                       </object>
                     </child>
-
                   </object>
                 </property>
+                <property name="name">page_movements</property>
+                <property name="title">Entrées &amp; Sorties</property>
               </object>
             </child>
-
-            <!-- Tab 3: File d'Attente -->
             <child>
               <object class="GtkStackPage">
-                <property name="name">page_queue</property>
-                <property name="title">File d'Attente (FIFO)</property>
                 <property name="child">
                   <object class="GtkBox" id="box_queue">
                     <property name="orientation">vertical</property>
                     <property name="spacing">10</property>
-                    
                     <child>
                       <object class="GtkBox">
                         <property name="orientation">horizontal</property>
                         <property name="spacing">8</property>
                         <child>
                           <object class="GtkLabel">
-                            <property name="label">Véhicules en attente de place</property>
                             <property name="hexpand">True</property>
+                            <property name="label">Véhicules en attente de place</property>
                             <property name="xalign">0</property>
-                            <style><class name="title-2"/></style>
+                            <style>
+                              <class name="title-2"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkButton" id="btn_pop_queue">
                             <property name="label">Admettre le Prochain Véhicule</property>
-                            <style><class name="accent"/></style>
+                            <style>
+                              <class name="accent"/>
+                            </style>
                           </object>
                         </child>
                       </object>
                     </child>
-
                     <child>
                       <object class="GtkScrolledWindow">
                         <property name="vexpand">True</property>
                         <child>
-                          <object class="GtkColumnView" id="view_queue">
-                            <!-- Filled dynamically in C -->
-                          </object>
+                          <object class="GtkColumnView" id="view_queue"/>
                         </child>
                       </object>
                     </child>
                   </object>
                 </property>
+                <property name="name">page_queue</property>
+                <property name="title">File d'Attente (FIFO)</property>
               </object>
             </child>
-
-            <!-- Tab 4: Statistiques & Rapports -->
             <child>
               <object class="GtkStackPage">
-                <property name="name">page_stats</property>
-                <property name="title">Statistiques &amp; Rapports</property>
                 <property name="child">
                   <object class="GtkBox" id="box_stats">
                     <property name="orientation">vertical</property>
@@ -517,38 +479,38 @@
                       <object class="GtkLabel">
                         <property name="label">Indicateurs de Performance du Parking</property>
                         <property name="xalign">0</property>
-                        <style><class name="title-2"/></style>
+                        <style>
+                          <class name="title-2"/>
+                        </style>
                       </object>
                     </child>
-
                     <child>
                       <object class="GtkBox">
+                        <property name="homogeneous">True</property>
                         <property name="orientation">horizontal</property>
                         <property name="spacing">12</property>
-                        <property name="homogeneous">True</property>
-
                         <child>
                           <object class="GtkFrame">
                             <property name="label">Taux d'Occupation (%)</property>
                             <child>
                               <object class="GtkProgressBar" id="progress_occupancy">
-                                <property name="fraction">0.58</property>
-                                <property name="show-text">True</property>
-                                <property name="margin-top">16</property>
+                                <property name="fraction">0.1</property>
                                 <property name="margin-bottom">16</property>
-                                <property name="margin-start">12</property>
                                 <property name="margin-end">12</property>
+                                <property name="margin-start">12</property>
+                                <property name="margin-top">16</property>
+                                <property name="pulse-step">0.2</property>
+                                <property name="show-text">True</property>
                               </object>
                             </child>
                           </object>
                         </child>
-
                         <child>
                           <object class="GtkFrame">
                             <property name="label">Recette Totale du Jour</property>
                             <child>
                               <object class="GtkLabel" id="lbl_revenue">
-                                <property name="label">345.500 TND</property>
+                                <property name="label">000.001 TND</property>
                                 <style>
                                   <class name="title-1"/>
                                   <class name="success"/>
@@ -559,17 +521,15 @@
                         </child>
                       </object>
                     </child>
-
                   </object>
                 </property>
+                <property name="name">page_stats</property>
+                <property name="title">Statistiques &amp; Rapports</property>
               </object>
             </child>
-
           </object>
         </child>
-
       </object>
     </child>
-
   </object>
 </interface>
