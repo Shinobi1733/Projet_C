@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<!DOCTYPE cambalache-project SYSTEM "cambalache-project.dtd">
+<!-- Created with Cambalache 1.0.3 -->
+<cambalache-project version="1.0.0" target_tk="gtk-4.0">
+  <ui filename="parking_ui.ui" sha256="2bc8c37931add9a60a879189ba80d96f82a109ee272c7c4b122b1a3e4af6159a"/>
+</cambalache-project>
