@@ -10,4 +10,6 @@ add_executable(Projet_C
         stack.h
         queue.c
         queue.h
+        list.c
+        list.h
 )
