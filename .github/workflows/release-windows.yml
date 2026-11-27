@@ -1,0 +1,60 @@
+name: Publish Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*' # Triggers automatically when you push a tag like v1.0.0, v1.1, etc.
+  workflow_dispatch: # Allows manual trigger from GitHub UI
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      # 1. Checkout your code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up MSYS2 with GCC & GTK4 on GitHub's Windows Cloud VM
+      - name: Setup MSYS2 GTK4 environment
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-gtk4
+            mingw-w64-x86_64-pkg-config
+
+      # 3. Compile the C code with CMake
+      - name: Build Project
+        shell: msys2 {0}
+        run: |
+          mkdir build && cd build
+          cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
+          cmake --build .
+
+      # 4. Bundle executable, GTK UI file, and required Windows DLLs into a ZIP
+      - name: Package Release ZIP
+        shell: msys2 {0}
+        run: |
+          mkdir -p dist
+          cp build/parking_app.exe dist/
+          cp parking_ui-v2.ui dist/ || true
+
+          # Collect required GTK4 dynamic library DLLs
+          cd dist
+          copydeps --fudge parking_app.exe || true
+
+          # Compress everything into a zip package
+          zip -r ../SmartParking-Windows-x64.zip .
+
+      # 5. Automatically create a GitHub Release & attach the Windows ZIP
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SmartParking-Windows-x64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
