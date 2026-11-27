@@ -42,11 +42,11 @@ void *stack_pop(stack *s)
     if ( s == NULL || s->last_element == NULL) {
         return NULL;
     }
+    void *data = s->last_element->data;
     element *e = s->last_element;
-    void *data = e->data;
     s->last_element = s->last_element->next; // my eyes cooked .com :)
     free(e);
-    s->stack_size -= 1;
+    s->stack_size--;
     return data;
 }
 //BE carful data need to be in the heap , this is means that you need to allocated it using malloc . data can be NULL
@@ -62,7 +62,7 @@ int stack_push(stack *s, void *data)
     e->data = data;
     e->next = s->last_element;
     s->last_element = e;
-    s->stack_size += 1;
+    s->stack_size++;
     return 1;
 }
 

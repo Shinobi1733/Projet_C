@@ -12,16 +12,83 @@ typedef struct element
 
 typedef struct queue
 {
-    element *front;
-    element *back;
+    element *head;
+    element *tail;
     unsigned queue_size;
 } queue;
 
-queue *queue_new(void) {
-    queue *q = (queue *) malloc(sizeof(queue));
-    if (q == NULL)
-};
-void *queue_front(const queue *q);
-int queue_enqueue(queue *q, void *data);
-unsigned queue_size(const queue *q);
-int queue_is_empty(const queue *q);
+queue *queue_new(void)
+{
+    queue *q =malloc(sizeof(queue));
+    if (q == NULL) {
+        return NULL;
+    }
+    q->head = NULL;
+    q->tail = NULL;
+    q->queue_size = 0;
+    return q;
+}
+void *queue_front(const queue *q)
+{
+    if (q == NULL || q->head == NULL) {
+        return NULL;
+    }
+    return q->head->data;
+}
+void *queue_dequeue(queue *q)
+{
+    if (q == NULL || q->head == NULL) {
+        return NULL;
+    }
+    void *data = q->head->data;
+    element *e = q->head;
+    q->head = q->head->next;
+    free(e);
+    if (q->head == NULL) {
+        q->tail = NULL;
+    }
+    q->queue_size--;
+    return data;
+}
+int queue_enqueue(queue *q, void *data)
+{
+    if (q == NULL) {
+        return 0;
+    }
+    element *e = malloc(sizeof(element));
+    if (e == NULL) {
+        return 0;
+    }
+    e->data = data;
+    e->next = NULL;
+    if (q->tail == NULL) {
+        q->head = e;
+    }else {
+        q->tail->next = e;
+    }
+    q->tail = e;
+    q->queue_size++;
+    return 1;
+}
+unsigned queue_size(const queue *q) {
+    if (q == NULL) {
+        return 0;
+    }
+    return q->queue_size;
+}
+int queue_is_empty(const queue *q) {
+    return q==NULL || q->queue_size == 0;
+}
+void queue_free(queue *q) {
+    if (q == NULL) {
+        return;
+    }
+    element *curr = q->head;
+    while (curr!=NULL) {
+        element *next = curr->next;
+        free(curr->data);
+        free(curr);
+        curr = next;
+    }
+    free(q);
+}
