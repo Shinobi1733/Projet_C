@@ -70,7 +70,7 @@ int stack_is_empty(stack *s)
 {
     return s == NULL || s->stack_size == 0;
 }
-//Be carful the data in element need to be freed manually || USE this only if you didnt create the data using malloc
+//Be carful the data in element need to be freed manually || USE this only if you didn't create the data using malloc
 void stack_free(stack *s)
 {
     if (s == NULL) {
@@ -84,3 +84,4 @@ void stack_free(stack *s)
     }
     free(s);
 }
+//Go touch some grass bro
