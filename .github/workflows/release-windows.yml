@@ -3,40 +3,43 @@ name: Publish Windows Release
 on:
   push:
     tags:
-      - 'v*' # Triggers automatically when you push a tag like v1.0.0, v1.1, etc.
-  workflow_dispatch: # Allows manual trigger from GitHub UI
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-release:
     runs-on: windows-latest
 
     steps:
-      # 1. Checkout your code
+      # 1. Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Set up MSYS2 with GCC & GTK4 on GitHub's Windows Cloud VM
+      # 2. Setup MSYS2 with modern UCRT64 toolchain & GTK4 packages
       - name: Setup MSYS2 GTK4 environment
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-toolchain
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-gtk4
-            mingw-w64-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-pkgconf
 
-      # 3. Compile the C code with CMake
+      # 3. Configure and compile C application with CMake
       - name: Build Project
         shell: msys2 {0}
         run: |
-          mkdir build && cd build
+          mkdir -p build && cd build
           cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
           cmake --build .
 
-      # 4. Bundle executable, GTK UI file, and required Windows DLLs into a ZIP
+      # 4. Bundle executable, GTK UI file, and required runtime DLLs
       - name: Package Release ZIP
         shell: msys2 {0}
         run: |
@@ -44,14 +47,16 @@ jobs:
           cp build/parking_app.exe dist/
           cp parking_ui-v2.ui dist/ || true
 
-          # Collect required GTK4 dynamic library DLLs
+          # Collect all required GTK4 runtime DLLs from /ucrt64/bin/
           cd dist
-          copydeps --fudge parking_app.exe || true
+          for dll in $(ldd parking_app.exe | grep '/ucrt64/bin/' | awk '{print $3}'); do
+            cp "$dll" . || true
+          done
 
-          # Compress everything into a zip package
+          # Compress all assets into release zip
           zip -r ../SmartParking-Windows-x64.zip .
 
-      # 5. Automatically create a GitHub Release & attach the Windows ZIP
+      # 5. Create GitHub Release and upload Windows ZIP asset
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
