@@ -14,11 +14,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      # 1. Checkout repository
+      # 1. Checkout repository code
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Setup MSYS2 with modern UCRT64 toolchain & GTK4 packages
+      # 2. Setup MSYS2 with UCRT64 toolchain & GTK4 packages
       - name: Setup MSYS2 GTK4 environment
         uses: msys2/setup-msys2@v2
         with:
@@ -31,7 +31,7 @@ jobs:
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-pkgconf
 
-      # 3. Configure and compile C application with CMake
+      # 3. Configure and compile C project using CMake
       - name: Build Project
         shell: msys2 {0}
         run: |
@@ -39,24 +39,24 @@ jobs:
           cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
           cmake --build .
 
-      # 4. Bundle executable, GTK UI file, and required runtime DLLs
+      # 4. Bundle Projet_C.exe, UI file, and required GTK4 runtime DLLs
       - name: Package Release ZIP
         shell: msys2 {0}
         run: |
           mkdir -p dist
-          cp build/parking_app.exe dist/
+          cp build/Projet_C.exe dist/
           cp parking_ui-v2.ui dist/ || true
 
-          # Collect all required GTK4 runtime DLLs from /ucrt64/bin/
+          # Dynamically locate and copy all required UCRT64 DLLs
           cd dist
-          for dll in $(ldd parking_app.exe | grep '/ucrt64/bin/' | awk '{print $3}'); do
+          for dll in $(ldd Projet_C.exe | grep '/ucrt64/bin/' | awk '{print $3}'); do
             cp "$dll" . || true
           done
 
-          # Compress all assets into release zip
+          # Create the final zip package
           zip -r ../SmartParking-Windows-x64.zip .
 
-      # 5. Create GitHub Release and upload Windows ZIP asset
+      # 5. Automatically create GitHub Release and upload binary zip
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
