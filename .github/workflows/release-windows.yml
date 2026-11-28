@@ -18,7 +18,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Setup MSYS2 with UCRT64 toolchain & GTK4 packages
+      # 2. Setup MSYS2 with UCRT64 toolchain, GTK4, and zip utility
       - name: Setup MSYS2 GTK4 environment
         uses: msys2/setup-msys2@v2
         with:
@@ -30,6 +30,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-pkgconf
+            zip
 
       # 3. Configure and compile C project using CMake
       - name: Build Project
@@ -39,12 +40,13 @@ jobs:
           cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
           cmake --build .
 
-      # 4. Bundle Projet_C.exe, UI file, and required GTK4 runtime DLLs
+      # 4. Bundle Projet_C.exe, GTK UI files, and required GTK4 runtime DLLs
       - name: Package Release ZIP
         shell: msys2 {0}
         run: |
           mkdir -p dist
           cp build/Projet_C.exe dist/
+          cp parking_ui-v2.ui dist/ || true
           cp parking_ui.ui dist/ || true
 
           # Dynamically locate and copy all required UCRT64 DLLs
