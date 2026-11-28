@@ -1,65 +1,3 @@
-My bad, I hear you! I'll stick strictly to **`parking_ui.ui`** from here on.
-
-Here are the updated, clean versions for both files using **`parking_ui.ui`**.
-
----
-
-### **1. Updated `ui.c` (Using strictly `parking_ui.ui`)**
-
-This uses the executable's directory on Windows so `parking_ui.ui` is found regardless of where or how the app is launched:
-
-  ```c
-  #include "ui.h"
-  #include <stdio.h>
-  #include <string.h>
-  
-  #ifdef _WIN32
-  #include <windows.h>
-  #endif
-  
-  /* Helper to get path relative to the executable location */
-  static char *get_asset_path(const char *filename) {
-  #ifdef _WIN32
-  char exe_path[MAX_PATH];
-  GetModuleFileNameA(NULL, exe_path, MAX_PATH);
-  char *last_slash = strrchr(exe_path, '\\');
-  if (last_slash) {
-  *last_slash = '\0';
-  }
-  return g_build_filename(exe_path, filename, NULL);
-  #else
-  return g_build_filename(".", filename, NULL);
-#endif
-}
-
-  void ui_activate(GtkApplication *app, gpointer user_data) {
-  ParkingUI *ui = g_new0(ParkingUI, 1);
-  
-  /* Load parking_ui.ui from the executable directory */
-  gchar *ui_file_path = get_asset_path("parking_ui.ui");
-  ui->builder = gtk_builder_new_from_file(ui_file_path);
-  g_free(ui_file_path);
-  
-  if (!ui->builder) {
-g_printerr("Error: Could not load parking_ui.ui!\n");
-  g_free(ui);
-  return;
-}
-
-  ui->window = GTK_WIDGET(gtk_builder_get_object(ui->builder, "main_window"));
-  gtk_window_set_application(GTK_WINDOW(ui->window), app);
-  
-  /* (Connect your signals and get widgets here) */
-  
-  gtk_window_present(GTK_WINDOW(ui->window));
-}
-  ```
-
----
-
-### **2. Fixed `.github/workflows/release-windows.yml` (Using strictly `parking_ui.ui`)**
-
-  ```yaml
 name: Publish Windows Release
 
 on:
@@ -120,4 +58,3 @@ jobs:
           files: SmartParking-Windows-x64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  ```
