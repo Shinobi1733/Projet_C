@@ -45,7 +45,7 @@ jobs:
         run: |
           mkdir -p dist
           cp build/Projet_C.exe dist/
-          cp parking_ui-v2.ui dist/ || true
+          cp parking_ui.ui dist/ || true
 
           # Dynamically locate and copy all required UCRT64 DLLs
           cd dist
