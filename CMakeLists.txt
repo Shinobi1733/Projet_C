@@ -12,4 +12,6 @@ add_executable(Projet_C
         queue.h
         list.c
         list.h
+        tree.c
+        tree.h
 )
