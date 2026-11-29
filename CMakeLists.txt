@@ -14,7 +14,9 @@ add_executable(Projet_C main.c
         stack.c
         stack.h
         ui.c
-        ui.h)
+        ui.h
+        park.c
+        park.h)
 
 target_link_libraries(Projet_C PRIVATE PkgConfig::GTK4)
 target_compile_definitions(Projet_C PRIVATE
