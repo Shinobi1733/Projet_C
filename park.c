@@ -3,6 +3,8 @@
 //
 
 #include "park.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 block create_block(char letter, int lines, int cols) {
     block b;
@@ -28,4 +30,15 @@ block create_block(char letter, int lines, int cols) {
     }
 
     return b;
+}
+
+void free_block(block *b) {
+    if (b == NULL || b->espace == NULL) return;
+    //Free each row array first
+    for (int i = 0; i < b->block_lines; i++) {
+        free(b->espace[i]);
+    }
+    //Free the array of row pointers
+    free(b->espace);
+    b->espace = NULL;
 }

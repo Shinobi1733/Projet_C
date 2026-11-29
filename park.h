@@ -39,9 +39,10 @@ typedef struct block {
     space **espace;     //Dynamically allocated matrix
 } block;
 
-#include <stdio.h>
-#include <stdlib.h>
+
 
 block create_block(char letter, int lines, int cols);
+
+void free_block(block *b);
 
 #endif //PROJET_C_PARK_H
