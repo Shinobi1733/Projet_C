@@ -130,7 +130,7 @@ static void *element_find(const element *e, const void *data, data_cmp_fn cmp) {
 }
 void *tree_find(const tree *t, const void *key) {
     if (t == NULL || t->cmp == NULL || key == NULL) {
-        return 0;
+        return NULL;
     }
     return element_find(t->root, key, t->cmp);
 }
@@ -142,7 +142,7 @@ static element **min_element_ptr(element **e_ptr) {
     return e_ptr;
 }
 static int element_delete(element **e_ptr, const void *key, data_cmp_fn cmp) {
-    if (e_ptr == NULL) {
+    if (*e_ptr == NULL) {
         return 0;
     }
     int order = cmp(key, (*e_ptr)->data);
