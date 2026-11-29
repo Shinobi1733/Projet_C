@@ -14,4 +14,6 @@ add_executable(Projet_C
         list.h
         tree.c
         tree.h
+        bst.c
+        bst.h
 )

@@ -145,7 +145,7 @@ static int element_delete(element **e_ptr, const void *key, data_cmp_fn cmp) {
     if (*e_ptr == NULL) {
         return 0;
     }
-    int order = cmp(key, (*e_ptr)->data);
+    const int order = cmp(key, (*e_ptr)->data);
     if (order < 0) {
         return element_delete(&(*e_ptr)->left, key, cmp);
     }
@@ -185,6 +185,21 @@ int tree_delete(tree *t, const void *key) {
     }
     t->tree_size--;
     return 1;
+}
+
+static unsigned element_height(const element *e) {
+    if (e == NULL) {
+        return 0;
+    }
+    const unsigned lh = element_height(e->left);
+    const unsigned rh = element_height(e->right);
+    return 1 + (lh > rh ? lh : rh );
+}
+unsigned tree_height(const tree *t) {
+    if (t == NULL) {
+        return 0;
+    }
+    return element_height(t->root);
 }
 
 static void elements_free(element *e) {

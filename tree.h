@@ -22,5 +22,7 @@ void tree_foreach_postfix(const tree *t, tree_visit_fn visit, void *user_data);/
 
 void *tree_find(const tree *t, const void *key);
 
+unsigned tree_height(const tree *t);
+
 int tree_delete(tree *t, const void *key);
 #endif //PROJET_C_BINARY_TREE_H
