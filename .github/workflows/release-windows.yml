@@ -1,0 +1,60 @@
+name: Publish Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 GTK4 environment
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-pkgconf
+            zip
+
+      - name: Build Project
+        shell: msys2 {0}
+        run: |
+          mkdir -p build && cd build
+          cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
+          cmake --build .
+
+      - name: Package Release ZIP
+        shell: msys2 {0}
+        run: |
+          mkdir -p dist
+          cp build/Projet_C.exe dist/
+          cp parking_ui.ui dist/
+
+          # Copy required GTK4 DLLs
+          cd dist
+          for dll in $(ldd Projet_C.exe | grep '/ucrt64/bin/' | awk '{print $3}'); do
+            cp "$dll" . || true
+          done
+
+          zip -r ../SmartParking-Windows-x64.zip .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SmartParking-Windows-x64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
