@@ -1,5 +1,8 @@
-#ifndef STACK_H
-#define STACK_H
+//
+// Created by amin on 11/27/2026.
+//
+#ifndef PROJET_C_STACK_H
+#define PROJET_C_STACK_H
 
 typedef struct stack stack;
 
@@ -11,4 +14,4 @@ void *stack_top(const stack *s);
 unsigned stack_size(const stack *s);
 int stack_is_empty(const stack *s);
 
-#endif /* STACK_H */
+#endif /* PROJET_C_STACK_H */

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(Projet_C C)
 
 set(CMAKE_C_STANDARD 11)
@@ -10,9 +10,18 @@ pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
 
 configure_file(parking_ui.ui parking_ui.ui COPYONLY)
 
-add_executable(Projet_C main.c
+add_executable(Projet_C
+        main.c
         stack.c
         stack.h
+        queue.c
+        queue.h
+        list.c
+        list.h
+        tree.c
+        tree.h
+        bst.c
+        bst.h
         ui.c
         ui.h
         park.c
