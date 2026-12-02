@@ -9,7 +9,164 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section class="flow-view setup-view" id="setup-view" aria-labelledby="setup-title">
+    <header class="flow-header">
+      <a class="brand" href="#" aria-label="Parkside home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>parkside<span class="brand-period">.</span></span>
+      </a>
+      <span class="local-badge">LOCAL APP SETUP</span>
+    </header>
+    <div class="flow-main">
+      <div class="flow-intro">
+        <p class="eyebrow">WELCOME TO PARKSIDE</p>
+        <h1 id="setup-title">Set up your parking profile<span>.</span></h1>
+        <p>Create your local profile, register a vehicle, and choose how you pay at the station.</p>
+      </div>
+      <form class="flow-card" id="setup-form">
+        <div class="section-title"><span>1</span> Account</div>
+        <div class="field">
+          <label for="setup-user-id">User ID <span>*</span></label>
+          <input id="setup-user-id" name="userId" type="text" maxlength="9" placeholder="Choose an ID (up to 9 characters)" required autocomplete="username">
+        </div>
+
+        <div class="section-title"><span>2</span> First vehicle</div>
+        <div class="field-row">
+          <div class="field">
+            <label for="setup-make">Car make <span>*</span></label>
+            <input id="setup-make" name="make" type="text" placeholder="Toyota" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="setup-model">Model <span>*</span></label>
+            <input id="setup-model" name="model" type="text" placeholder="Corolla" maxlength="40" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>License plate <span>*</span></label>
+          <div class="plate-input-group" aria-label="Tunisian license plate">
+            <input id="setup-plate-first" name="plateFirst" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="First two digits of license plate">
+            <span class="plate-separator" aria-hidden="true">TUN</span>
+            <input id="setup-plate-second" name="plateSecond" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="Second two digits of license plate">
+          </div>
+        </div>
+        <div class="field">
+          <label for="setup-vehicle-type">Vehicle type <span>*</span></label>
+          <select id="setup-vehicle-type" name="vehicleType" required>
+            <option value="">Choose a type from the vehicle tree</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setup-color">Vehicle color <span class="optional">(optional)</span></label>
+          <input id="setup-color" name="color" type="text" maxlength="30" placeholder="Silver">
+        </div>
+
+        <div class="section-title"><span>3</span> Payment method</div>
+        <div class="field">
+          <label for="payment-method">How do you pay at the station? <span>*</span></label>
+          <select id="payment-method" name="paymentMethod" required>
+            <option value="cash">Cash at the station</option>
+            <option value="card-reference">Card payment reference</option>
+          </select>
+        </div>
+        <div class="field" id="card-reference-field" hidden>
+          <label for="card-reference">Payment reference or last 4 digits <span>*</span></label>
+          <input id="card-reference" name="cardReference" type="text" maxlength="32" pattern="([0-9]{4}|[A-Za-z][A-Za-z0-9-]{2,31})" placeholder="e.g. PAY-REF-1234 or 1234" autocomplete="off">
+          <small class="field-help">Reference only—never enter a full card number. No card payment is processed here.</small>
+        </div>
+        <div class="flow-actions">
+          <button class="submit-button" type="submit">Start with Standard <span aria-hidden="true">→</span></button>
+          <button class="vip-action" id="setup-vip-button" type="button"><span aria-hidden="true">✦</span> Subscribe to VIP · 5 TND/year (demo)</button>
+        </div>
+        <p class="form-note">Your profile is stored in this browser only. VIP demo activation is not a real purchase.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="flow-view home-view" id="home-view" hidden aria-labelledby="home-title">
+    <header class="flow-header">
+      <a class="brand" href="#" aria-label="Parkside home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>parkside<span class="brand-period">.</span></span>
+      </a>
+      <div class="home-account"><span id="home-user-id"></span><span class="member-badge" id="home-member-badge">STANDARD</span></div>
+    </header>
+    <div class="flow-main">
+      <div class="flow-intro">
+        <p class="eyebrow">YOUR PARKING APP</p>
+        <h1 id="home-title">Welcome back<span>.</span></h1>
+        <p>Sign in when you arrive at the station, or book a space for later.</p>
+      </div>
+
+      <section class="flow-card vehicle-bar" aria-labelledby="vehicle-bar-title">
+        <div>
+          <p class="eyebrow" id="vehicle-bar-title">YOUR VEHICLES</p>
+          <label class="sr-only" for="home-car-select">Choose a vehicle</label>
+          <select id="home-car-select"></select>
+        </div>
+        <button class="secondary-button" id="add-car-button" type="button">＋ Add another car</button>
+      </section>
+
+      <div class="home-actions">
+        <button class="action-card" id="open-station-button" type="button">
+          <span class="action-icon green" aria-hidden="true">↗</span>
+          <strong>Sign in at the station</strong>
+          <span>Check in with your selected vehicle when you arrive.</span>
+          <b>Continue <span aria-hidden="true">→</span></b>
+        </button>
+        <button class="action-card" id="open-reservations-button" type="button">
+          <span class="action-icon blue" aria-hidden="true">▦</span>
+          <strong>Reserve a parking space</strong>
+          <span id="reserve-description">Choose a space and arrival time.</span>
+          <b>Browse spaces <span aria-hidden="true">→</span></b>
+        </button>
+      </div>
+
+      <section class="subscription-card">
+        <div class="subscription-icon" aria-hidden="true">✦</div>
+        <div class="subscription-copy">
+          <strong id="subscription-title">Parkside VIP</strong>
+          <p id="subscription-description">VIP membership · 5 TND / year</p>
+          <small id="subscription-note">Local demo only — no payment is taken.</small>
+        </div>
+        <button class="vip-action" id="home-vip-button" type="button">Subscribe · 5 TND/year (demo)</button>
+      </section>
+
+      <section class="checkin-card" id="active-checkin-card" hidden>
+        <div><p class="eyebrow">CURRENT STATION VISIT</p><strong id="active-checkin-label"></strong></div>
+        <button class="secondary-button" id="checkout-button" type="button">Sign out</button>
+      </section>
+      <p class="flow-note">Local prototype: sign-ins, reservations, and payment status are saved on this device.</p>
+    </div>
+  </section>
+
+  <section class="flow-view station-view" id="station-view" hidden aria-labelledby="station-title">
+    <header class="flow-header">
+      <a class="brand" href="#" aria-label="Parkside home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>parkside<span class="brand-period">.</span></span>
+      </a>
+      <button class="text-button" id="station-back-button" type="button">← Back to home</button>
+    </header>
+    <div class="flow-main">
+      <div class="flow-intro">
+        <p class="eyebrow">PARKING STATION</p>
+        <h1 id="station-title">Sign in your vehicle<span>.</span></h1>
+        <p>Use this when you are physically at the parking station.</p>
+      </div>
+      <form class="flow-card" id="station-signin-form">
+        <div class="field">
+          <label for="station-car-select">Vehicle <span>*</span></label>
+          <select id="station-car-select" required></select>
+        </div>
+        <label class="checkin-confirm"><input id="at-station-checkbox" type="checkbox" required> I am at the parking station now.</label>
+        <div class="flow-error" id="station-error" role="alert"></div>
+        <button class="submit-button" type="submit">Sign in vehicle <span aria-hidden="true">→</span></button>
+        <p class="form-note">This local demo records your arrival; it cannot verify your physical location.</p>
+      </form>
+    </div>
+  </section>
+
+  <div class="app-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="Parkside home">
         <span class="brand-mark" aria-hidden="true">P</span>
@@ -26,11 +183,11 @@
         <div class="help-card">
           <span class="help-icon" aria-hidden="true">?</span>
           <strong>Need a hand?</strong>
-          <p>Choose an open spot and add your vehicle details to reserve.</p>
+          <p>Choose a registered vehicle, date, and open parking space.</p>
         </div>
         <div class="profile">
           <span class="avatar" aria-hidden="true">P</span>
-          <span><strong>Parking desk</strong><small>Local workspace</small></span>
+          <span><strong id="sidebar-user-id">Parking desk</strong><small id="sidebar-membership">Local workspace</small></span>
           <span class="profile-menu" aria-hidden="true">···</span>
         </div>
       </div>
@@ -38,7 +195,7 @@
 
     <main id="overview" class="main-content">
       <header class="topbar">
-        <div class="breadcrumb">Workspace <span>/</span> <strong>Parking</strong></div>
+        <div class="breadcrumb"><button id="back-home-button" class="text-button" type="button">← Home</button> <span>/</span> <strong>Reserve</strong></div>
         <div class="topbar-right">
           <span class="live-indicator"><i></i> Lot status: Open</span>
           <span class="date-label" id="today-label"></span>
@@ -95,7 +252,7 @@
               <span><i class="legend-dot vip-dot"></i> VIP only</span>
             </div>
           </div>
-          <p class="map-hint" id="map-hint" aria-live="polite">Choose a booking type, then select an available space.</p>
+          <p class="map-hint" id="map-hint" aria-live="polite">Select an available space to continue.</p>
         </section>
 
         <section class="panel form-panel" id="reservation-form" aria-labelledby="form-title">
@@ -109,34 +266,8 @@
           <form id="booking-form">
             <div class="form-section-title"><span class="section-number">1</span> Your information</div>
             <div class="field">
-              <label for="booking-type">Booking type <span>*</span></label>
-              <select id="booking-type" name="bookingType" required>
-                <option value="standard">Standard — 0.500 TND / hour</option>
-                <option value="vip">VIP — 2.000 TND / hour</option>
-              </select>
-              <small class="field-help">VIP members can book VIP spaces or standard spaces.</small>
-            </div>
-            <div class="field">
-              <label for="driver-name">Full name <span>*</span></label>
-              <input id="driver-name" name="driverName" type="text" placeholder="e.g. Alex Morgan" autocomplete="name" required maxlength="80">
-            </div>
-            <div class="field">
-              <label for="license-plate-first">License plate <span>*</span></label>
-              <div class="plate-input-group" aria-label="Tunisian license plate">
-                <input id="license-plate-first" name="licensePlateFirst" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="First two digits of license plate">
-                <span class="plate-separator" aria-hidden="true">TUN</span>
-                <input id="license-plate-second" name="licensePlateSecond" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="Second two digits of license plate">
-              </div>
-            </div>
-            <div class="field-row">
-              <div class="field">
-                <label for="vehicle-make">Car make <span>*</span></label>
-                <input id="vehicle-make" name="vehicleMake" type="text" placeholder="e.g. Toyota" required maxlength="40">
-              </div>
-              <div class="field">
-                <label for="vehicle-model">Model <span>*</span></label>
-                <input id="vehicle-model" name="vehicleModel" type="text" placeholder="e.g. Corolla" required maxlength="40">
-              </div>
+              <label for="reservation-car-select">Vehicle <span>*</span></label>
+              <select id="reservation-car-select" name="carId" required></select>
             </div>
             <div class="field-row">
               <div class="field">
@@ -147,10 +278,6 @@
                 <label for="end-time">Departure time <span>*</span></label>
                 <input id="end-time" name="endTime" type="time" value="11:00" required>
               </div>
-            </div>
-            <div class="field">
-              <label for="vehicle-color">Vehicle color <span class="optional">(optional)</span></label>
-              <input id="vehicle-color" name="vehicleColor" type="text" placeholder="e.g. Silver" maxlength="30">
             </div>
             <div class="selected-space" id="selected-space">
               <span class="selected-space-icon" aria-hidden="true">P</span>
@@ -193,6 +320,30 @@
       <footer class="page-footer">PARKSIDE <span>·</span> Simple, stress-free parking.</footer>
     </main>
   </div>
+  <dialog class="car-dialog" id="car-dialog" aria-labelledby="car-dialog-title">
+    <form id="add-car-form">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">VEHICLE GARAGE</p><h2 id="car-dialog-title">Add another vehicle</h2></div>
+        <button class="dialog-close" id="close-car-dialog" type="button" aria-label="Close dialog">×</button>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="new-car-make">Car make <span>*</span></label><input id="new-car-make" name="make" type="text" required maxlength="40" placeholder="Toyota"></div>
+        <div class="field"><label for="new-car-model">Model <span>*</span></label><input id="new-car-model" name="model" type="text" required maxlength="40" placeholder="Corolla"></div>
+      </div>
+      <div class="field">
+        <label>License plate <span>*</span></label>
+        <div class="plate-input-group" aria-label="Tunisian license plate">
+          <input id="new-car-plate-first" name="plateFirst" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="First two digits of license plate">
+          <span class="plate-separator" aria-hidden="true">TUN</span>
+          <input id="new-car-plate-second" name="plateSecond" type="text" inputmode="numeric" pattern="[0-9]{2}" placeholder="__" required maxlength="2" autocomplete="off" aria-label="Second two digits of license plate">
+        </div>
+      </div>
+      <div class="field"><label for="new-car-type">Vehicle type <span>*</span></label><select id="new-car-type" name="vehicleType" required><option value="">Choose a type from the vehicle tree</option></select></div>
+      <div class="field"><label for="new-car-color">Vehicle color <span class="optional">(optional)</span></label><input id="new-car-color" name="color" type="text" maxlength="30" placeholder="Silver"></div>
+      <p class="flow-error" id="add-car-error" role="alert"></p>
+      <button class="submit-button" type="submit">Save vehicle <span aria-hidden="true">→</span></button>
+    </form>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
