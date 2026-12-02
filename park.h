@@ -44,6 +44,10 @@ typedef struct space {
 
 /* Block Structure */
 typedef struct block {
+    int fvs;
+    int favs;
+    int fes;
+    int faes;
     char block_letter;     /* e.g., 'A', 'B' */
     int block_lines;
     int block_rows;
@@ -62,19 +66,23 @@ typedef struct ParkingManager {
 
     queue *vip_queue;      /* Using your queue structure from queue.h */
     queue *visitor_queue;  /* Using your queue structure from queue.h */
+    queue *shedulers_queue;
 } ParkingManager;
 
 /* -------------------------------------------------------------
  * Space Finder & Matrix Allocation Helpers (Chapitre 4)
  * ------------------------------------------------------------- */
 /* Function Prototypes */
-bool dequeue_and_assign(ParkingManager *pm);
 
 
-block create_block(char letter, int lines, int cols);
+block create_block(char letter, int lines, int cols,int fvs,int favs,int fes,int faes);
 
 void append_space(space *espace,vehicule *vehicle);
 void append_block(block *b, int row, int col, vehicule *v);
+
+ParkingManager create_parking_manager();
+
+void append_parking_manager(ParkingManager *vm, block *b);
 
 void free_block(block *b);
 
