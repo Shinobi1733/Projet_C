@@ -15,6 +15,7 @@ int list_insert_at(list *l,unsigned index, void *data);
 void *list_pop_front(list *l);
 void *list_pop_back(list *l);
 void *list_remove_at(list *l, unsigned index);
+void *list_index(const list *l, unsigned index);
 void *list_front(const list *l);
 void *list_back(const list *l);
 void *list_get(const list *l, unsigned index);

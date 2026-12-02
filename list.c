@@ -169,7 +169,16 @@ void *list_remove_at(list *l, unsigned index) {
     free(curr);
     return data;
 }
-
+void *list_index(const list *l, unsigned index) {
+    if (l == NULL || l->head == NULL || index >= l->list_size) {
+        return NULL;
+    }
+    element *curr = l->head;
+    for (unsigned i =0 ; i<index ; i++) {
+        curr = curr->next;
+    }
+    return curr->data;
+}
 void *list_front(const list *l) {
     if (l == NULL || l->head == NULL) {
         return NULL;
