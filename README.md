@@ -1,0 +1,49 @@
+# Smart Parking – Gestion intelligente d'un parking (ENSI – C avancée 2026-2027)
+
+Host application (GTK4) + customer web app (served by the host on `http://localhost:8880`).
+
+## Build & run
+```bash
+cmake -S . -B build && cmake --build build
+./build/Projet_C                      # host app (GUI) + web server on port 8880
+cd build && ctest                     # 78 checks on the rules, no GTK needed
+```
+Needs GTK4, pkg-config and `glib-compile-resources` (Linux: `libgtk-4-dev`; Windows: MSYS2 UCRT64 `gtk4`).
+Config (`parking.cfg`) and history (`history.dat`) live in the user data dir (`smart-parking/`).
+First launch opens **Settings**: blocks `A:4x6,B:3x5`, VIP / accessibility counts, optional exact ids (`A03`), prices, security fee, timers.
+Fewer than 2 accessibility spaces → an alert asks to call 199.
+
+## Customer journey (the notes)
+1. **Sign in** (phone web app or the host form for phoneless visitors): instantaneous; the customer is queued or discarded
+   (queue full, duplicate, or no place could ever serve him). A VIP without phone is a visitor.
+2. **Queues**: VIP first, visitors only when the VIP queue is empty. Middle lane: if the head is blocked the first serviceable vehicle passes.
+   Admission is manual (button / click a free space) or automatic (switch).
+3. **Taking a place** (`take_a_place.md`): phoneless customers are placed by the algorithm; phone users choose on the grid of the web app.
+   Wrong place → warning with the reason, the car is shown on the wrong place with a timer. 3 wrong places in a row or the tolerance (5 min)
+   → **security** + fee (10 TND). Then: park with guidance (fee paid at the end) or pay the fee and leave.
+   Counters follow the notes: a VIP on a VIP place converts a random free visitor place to VIP (`fes--, fvs++`); a VIP on a visitor place turns it VIP.
+   Converted places go back to visitors when the VIP leaves.
+4. **Staying** (`staying.md`): fee = offset (2 TND) + `max(h, h·d)` (h = hour price 0.5 TND, d in hours: proportional, minimum one hour). No overstay.
+   Prices can change from day to day: stays are cut in day segments. At each midnight the credit-card customers are charged for the closed day;
+   cash customers pay everything at the exit.
+5. **VIP reservation**: place assigned at once, billing from the reservation, clock-in on arrival, no-show expiry.
+
+## Where the course is used
+| File | Role | Chapter |
+|---|---|---|
+| `park.c/h` | rules, billing, security, stats | 3 (struct/enum), 4 (dynamic 2D matrix, pointers), 5 (functions) |
+| `queue.c`, `list.c`, `stack.c` | queues, history + reservations, journal | 6 |
+| `tree.c` | BST of vehicles inside, key = plate | 8 |
+| `vtype.c` + `bst.c` | vehicle types: **BST of indices** into a constant sorted string array; walked left/right in the web app | 8 |
+| `storage.c` | `parking.cfg` (text), `history.dat` (binary records) | 7 |
+| `web.c`, `web/index.html` | HTTP server (GIO, 127.0.0.1 only) + phone page (embedded as GResource) | – |
+| `ui.c`, `parking_ui.ui` | GTK4 host app | – |
+| `tests/test_park.c` | unit tests (run with ASan/UBSan) | |
+
+## Complementary modules
+1. **Place taking, warnings and security** (wrong-place timer, 3-strikes, fee, guidance or exit).
+2. **VIP reservations** with expiry.
+3. **Daily rollover billing** (day segments, card charged per day, price changes mid-stay) + activity journal (stack).
+
+A "+1 h (demo clock)" button advances the simulated clock to test billing, rollover, reservations and security timers.
+The web API is a class simulation (no authentication, localhost only).

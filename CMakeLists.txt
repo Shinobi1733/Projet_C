@@ -1,23 +1,51 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(Projet_C C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# ---- Core library: business logic, NO GTK (so it can be unit-tested) ----
+add_library(parking_core STATIC
+        park.c park.h
+        storage.c storage.h
+        vtype.c vtype.h
+        queue.c queue.h
+        stack.c stack.h
+        list.c list.h
+        tree.c tree.h
+        bst.c bst.h)
+target_include_directories(parking_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(parking_core PUBLIC m)      # ceil() lives in libm
+
+# ---- GTK4 application ----
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
 
 configure_file(parking_ui.ui parking_ui.ui COPYONLY)
 
-add_executable(Projet_C main.c
-        stack.c
-        stack.h
-        ui.c
-        ui.h
-        park.c
-        park.h)
+# The customer web page (web/index.html) is embedded in the executable as a GResource.
+pkg_get_variable(GLIB_COMPILE_RESOURCES gio-2.0 glib_compile_resources)
+if(NOT GLIB_COMPILE_RESOURCES)
+    find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
+endif()
+set(RES_C ${CMAKE_CURRENT_BINARY_DIR}/resources.c)
+add_custom_command(
+        OUTPUT ${RES_C}
+        COMMAND ${GLIB_COMPILE_RESOURCES}
+                --target=${RES_C}
+                --sourcedir=${CMAKE_CURRENT_SOURCE_DIR}/web
+                --generate-source ${CMAKE_CURRENT_SOURCE_DIR}/web/parking.gresource.xml
+        DEPENDS web/parking.gresource.xml web/index.html
+        VERBATIM)
 
-target_link_libraries(Projet_C PRIVATE PkgConfig::GTK4)
+add_executable(Projet_C main.c ui.c ui.h web.c web.h ${RES_C})
+target_link_libraries(Projet_C PRIVATE parking_core PkgConfig::GTK4)
 target_compile_definitions(Projet_C PRIVATE
         PARKING_UI_FILE="${CMAKE_CURRENT_BINARY_DIR}/parking_ui.ui")
+
+# ---- Unit tests (no GTK needed): cmake --build . --target park_test && ctest ----
+enable_testing()
+add_executable(park_test tests/test_park.c)
+target_link_libraries(park_test PRIVATE parking_core)
+add_test(NAME park_rules COMMAND park_test)

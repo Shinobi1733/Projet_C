@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2733; --dim:#667; --acc:#1c7ed6; --ok:#2b8a3e; --bad:#c92a2a; --warn:#e67700; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  main { max-width:760px; margin:0 auto; padding:12px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px #0002; }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input[type=text] { width:100%; padding:10px; border:1px solid #bbb; border-radius:8px; font-size:16px; }
+  button { padding:10px 14px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-size:15px; cursor:pointer; margin:4px 4px 4px 0; }
+  button.sec { background:#e9ecef; color:var(--ink); }
+  button.bad { background:var(--bad); }
+  button.ok { background:var(--ok); }
+  button:disabled { opacity:.45; cursor:default; }
+  .big { font-size:22px; font-weight:600; }
+  .dim { color:var(--dim); font-size:13px; }
+  .warn { color:var(--warn); font-weight:600; }
+  .err { color:var(--bad); font-weight:600; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .node { text-align:center; padding:12px; border:2px dashed var(--acc); border-radius:12px; margin:8px 0; }
+  .grid { display:grid; gap:5px; margin:6px 0 12px; }
+  .cell { padding:8px 2px; font-size:12px; margin:0; border:1px solid #0002; color:#222; }
+  .std { background:#d8f3dc; } .vip { background:#ffe8a3; } .acc { background:#cfe8ff; } .vipacc { background:#e5d4ff; }
+  .busy { background:#ced4da; color:#777; } .mine { background:var(--ok); color:#fff; } .wrongc { background:var(--bad); color:#fff; }
+  .legend span { display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; margin-right:4px; }
+</style>
+</head>
+<body>
+<header><h1>Smart Parking</h1><span id="who" class="dim" style="color:#fff"></span></header>
+<main id="app"></main>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const api = async (path, params = {}) => {
+  const q = new URLSearchParams(params).toString();
+  const r = await fetch("/api/" + path + (q ? "?" + q : ""), { cache: "no-store" });
+  return r.json();
+};
+let profile = JSON.parse(localStorage.getItem("sp_profile") || "null");
+let timer = null;
+let flash = "";
+
+const save = () => localStorage.setItem("sp_profile", JSON.stringify(profile));
+const who = () => ({ uid: profile.uid, plate: profile.plate, vt: profile.vt, vip: profile.vip ? 1 : 0,
+                     acc: profile.acc ? 1 : 0, terms: profile.terms ? 1 : 0, card: profile.pay === "card" ? profile.card : "" });
+const money = (x) => Number(x).toFixed(3) + " TND";
+const dur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`;
+
+/* ---------------------------------------------------------------- first run / profile */
+async function showSetup() {
+  clearInterval(timer);
+  const tree = await api("tree");
+  let node = tree, path = [];
+  const p = profile || { uid: "", plate: "", vt: -1, vtName: "", vip: false, acc: false, terms: false, pay: "cash", card: "" };
+  const draw = () => {
+    $("#app").innerHTML = `
+    <div class="card"><div class="big">${profile ? "Your profile" : "Welcome - first run"}</div>
+      <label>User id</label><input type="text" id="uid" value="${esc(p.uid)}" placeholder="U-1024">
+      <label>Vehicle plate (matricule)</label><input type="text" id="plate" value="${esc(p.plate)}" placeholder="123 TN 4567">
+      <label>Vehicle type - walk the tree: ${p.vt >= 0 ? "<b>selected: " + esc(p.vtName) + "</b>" : "not chosen yet"}</label>
+      <div class="node"><div class="big">${esc(node.name)}</div>
+        <div class="row" style="justify-content:center">
+          <button class="sec" id="up" ${path.length ? "" : "disabled"}>&uarr; back</button>
+          <button class="sec" id="lf" ${node.l ? "" : "disabled"}>&larr; ${node.l ? esc(node.l.name) : "-"}</button>
+          <button class="ok" id="me">This is my type</button>
+          <button class="sec" id="rt" ${node.r ? "" : "disabled"}>${node.r ? esc(node.r.name) : "-"} &rarr;</button>
+        </div><div class="dim">alphabetical tree: left = comes before, right = comes after</div></div>
+      <label><input type="checkbox" id="acc" ${p.acc ? "checked" : ""}> I am an accessibility user</label>
+      <label><input type="checkbox" id="terms" ${p.terms ? "checked" : ""}> I accept the terms &amp; conditions (a standard place may be used if no accessibility place is free)</label>
+      <label>Payment</label>
+      <div class="row"><label><input type="radio" name="pay" value="cash" ${p.pay !== "card" ? "checked" : ""}> Cash</label>
+        <label><input type="radio" name="pay" value="card" ${p.pay === "card" ? "checked" : ""}> Credit card</label></div>
+      <input type="text" id="card" value="${esc(p.card)}" placeholder="Card id (credit card only)">
+      <label>VIP: ${p.vip ? "<b class='warn'>subscription active</b>" : "no subscription"}</label>
+      <button id="vip" class="sec">${p.vip ? "Cancel the VIP subscription" : "Buy the VIP subscription"}</button>
+      <div id="msg" class="err"></div>
+      <div><button id="save">Save and continue</button></div></div>`;
+    const read = () => { p.uid = $("#uid").value.trim(); p.plate = $("#plate").value.trim(); p.acc = $("#acc").checked;
+      p.terms = $("#terms").checked; p.pay = document.querySelector("input[name=pay]:checked").value; p.card = $("#card").value.trim(); };
+    $("#up").onclick = () => { read(); node = path.pop(); draw(); };
+    $("#lf").onclick = () => { read(); path.push(node); node = node.l; draw(); };
+    $("#rt").onclick = () => { read(); path.push(node); node = node.r; draw(); };
+    $("#me").onclick = () => { read(); p.vt = node.id; p.vtName = node.name; draw(); };
+    $("#vip").onclick = () => { read();
+      if (!p.vip && !(p.pay === "card" && p.card)) { $("#msg").textContent = "A VIP subscription needs a valid credit card id."; return; }
+      p.vip = !p.vip; draw(); };
+    $("#save").onclick = () => { read();
+      if (!p.uid || !p.plate || p.vt < 0) { $("#msg").textContent = "User id, plate and vehicle type are required."; return; }
+      if (p.pay === "card" && !p.card) { $("#msg").textContent = "Enter the credit card id or choose cash."; return; }
+      profile = p; save(); showMain(); };
+  };
+  draw();
+}
+
+/* ---------------------------------------------------------------- main screen */
+async function showMain() {
+  clearInterval(timer);
+  $("#who").textContent = profile.uid + " - " + profile.plate.toUpperCase();
+  await refresh();
+  timer = setInterval(refresh, 1500);
+}
+
+async function act(path, extra = {}) {
+  const r = await api(path, { ...who(), ...extra });
+  flash = r.msg || "";
+  await refresh();
+  return r;
+}
+
+async function refresh() {
+  if (!profile) return;
+  const st = await api("status", { plate: profile.plate });
+  let html = `<div class="card">`;
+  if (!st.found) {
+    html += `<div class="big">Welcome ${esc(profile.uid)}</div>
+      <div class="dim">${esc(profile.vtName)} - ${profile.vip ? "VIP" : "visitor"}${profile.acc ? " - accessibility" : ""}</div>
+      <p>Parking: ${st.free} free place(s), ${st.vip_queue + st.visitor_queue} vehicle(s) waiting.</p>
+      <button id="signin">Sign in at the parking</button>
+      <button id="reserve" class="sec" ${profile.vip ? "" : "disabled"}>Reserve a place (VIP)</button>
+      <button id="profile" class="sec">Profile</button>`;
+  } else if (st.state === "queued") {
+    html += `<div class="big">You are in the ${st.vip ? "VIP" : "visitor"} queue</div>
+      <p class="big">Position ${st.queue_pos}</p><button id="leave" class="bad">Leave the queue</button>`;
+  } else if (st.state === "reserved") {
+    html += `<div class="big">Place ${esc(st.space)} reserved</div>
+      <p class="dim">Billing already started: ${money(st.bill.amount)} so far. The reservation expires in ${Math.max(0, st.expires_in)} s.</p>
+      <button id="clockin" class="ok">I arrived (clock in)</button><button id="leave" class="bad">Cancel and pay</button>`;
+  } else if (st.state === "parked") {
+    html += `<div class="big">Parked at ${esc(st.space)}</div>
+      <p>Duration ${dur(st.bill.seconds)} - fare so far <b>${money(st.bill.amount)}</b>
+      ${st.bill.prepaid > 0 ? "<br><span class='dim'>already charged to your card: " + money(st.bill.prepaid) + "</span>" : ""}
+      ${st.fines > 0 ? "<br><span class='warn'>includes security fee " + money(st.fines) + "</span>" : ""}</p>
+      <button id="leave" class="ok">Leave and pay ${money(st.bill.due)}</button>`;
+  } else if (st.state === "security") {
+    html += `<div class="big err">Security is on its way</div>
+      <p>A security intervention fee of <b>${money(st.fines)}</b> was charged.</p>
+      <button id="stay" class="ok">Park with guidance (fee paid at the end)</button>
+      <button id="leave" class="bad">Pay the fee and leave</button>`;
+  } else { /* searching / wrong */
+    const wrong = st.state === "wrong";
+    html += `<div class="big">${wrong ? "<span class='warn'>Wrong place!</span>" : "Choose your place"}</div>
+      <p>Time left before security is sent: <b class="${st.tolerance_left < 60 ? "err" : ""}">${Math.max(0, st.tolerance_left)} s</b>
+      - wrong places: ${st.attempts}/3</p><div id="grid"></div>`;
+  }
+  if (flash) html += `<p class="warn">${esc(flash)}</p>`;
+  html += `</div>`;
+  $("#app").innerHTML = html;
+
+  const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
+  on("signin", () => act("signin")); on("reserve", () => act("reserve"));
+  on("profile", () => { flash = ""; showSetup(); });
+  on("leave", async () => { const r = await act("leave"); if (r.ok) flash = r.msg; });
+  on("clockin", () => act("clockin"));
+  on("stay", () => act("security", { choice: "stay" }));
+  if (st.found && (st.state === "searching" || st.state === "wrong")) drawGrid();
+}
+
+async function drawGrid() {
+  const g = await api("grid", { plate: profile.plate });
+  let html = `<div class="legend"><span class="std">visitor</span><span class="vip">VIP</span><span class="acc">accessibility</span>
+    <span class="vipacc">VIP+acc.</span><span class="busy">taken</span></div>`;
+  for (const b of g.blocks) {
+    html += `<b>Block ${esc(b.letter)}</b><div class="grid" style="grid-template-columns:repeat(${b.cols},1fr)">`;
+    for (const c of b.cells) {
+      const cls = c.mine ? (c.wrong ? "wrongc" : "mine") : c.busy ? "busy" : c.k;
+      html += `<button class="cell ${cls}" data-id="${c.id}" ${c.busy && !c.mine ? "disabled" : ""}>${c.id}</button>`;
+    }
+    html += `</div>`;
+  }
+  const el = $("#grid");
+  if (!el) return;
+  el.innerHTML = html;
+  el.querySelectorAll(".cell").forEach((b) => b.onclick = async () => {
+    const r = await api("take", { plate: profile.plate, space: b.dataset.id });
+    flash = r.msg || ""; await refresh();
+  });
+}
+
+(profile ? showMain : showSetup)();
+</script>
+</body>
+</html>

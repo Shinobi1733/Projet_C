@@ -6,7 +6,7 @@
 #include <gtk/gtk.h>
 
 /**
- * @brief Activates and presents the main GTK4 window loaded from parking_ui-v2.ui.
+ * @brief Activates and presents the main GTK4 window loaded from parking_ui.ui.
  * @param app Pointer to the active GtkApplication instance.
  * @param user_data Optional generic pointer (passed from g_signal_connect).
  */
