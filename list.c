@@ -202,3 +202,29 @@ unsigned list_size(const list *l) {
 int list_is_empty(const list *l) {
     return l == NULL || l->list_size == 0;
 }
+
+void list_foreach(const list *l, list_visit_fn fn, void *user_data) {
+    if (l == NULL || fn == NULL) {
+        return;
+    }
+    for (const element *e = l->head; e != NULL; e = e->next) {
+        fn(e->data, user_data);
+    }
+}
+
+int list_remove_ptr(list *l, const void *data) {
+    if (l == NULL) {
+        return 0;
+    }
+    for (element *e = l->head; e != NULL; e = e->next) {
+        if (e->data != data) {
+            continue;
+        }
+        if (e->prev) e->prev->next = e->next; else l->head = e->next;
+        if (e->next) e->next->prev = e->prev; else l->tail = e->prev;
+        l->list_size--;
+        free(e);
+        return 1;
+    }
+    return 0;
+}

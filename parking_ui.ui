@@ -1,15 +1,10 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<!-- Created with Cambalache 1.0.3 -->
-<!--
-  Smart Parking Management System - GTK4 Interface Definition (GtkBuilder XML)
-  Project: Gestion Intelligente d'un Parking (ENSI) - Version 2 with Multi-Block Cartography
--->
+<!-- Smart Parking - GTK4 interface (v3). Blocks, queues and journal rows are filled from C code. -->
 <interface>
-  <!-- interface-name parking_ui-v2(1).ui -->
   <requires lib="gtk" version="4.0"/>
   <object class="GtkApplicationWindow" id="main_window">
-    <property name="default-height">720</property>
-    <property name="default-width">1024</property>
+    <property name="default-height">620</property>
+    <property name="default-width">980</property>
     <property name="title">Smart Parking - Gestion Intelligente de Parking</property>
     <child type="titlebar">
       <object class="GtkHeaderBar" id="header_bar">
@@ -21,45 +16,47 @@
         <child type="end">
           <object class="GtkButton" id="btn_refresh">
             <property name="icon-name">view-refresh-symbolic</property>
-            <property name="tooltip-text">Actualiser les données</property>
+            <property name="tooltip-text">Refresh</property>
+          </object>
+        </child>
+        <child type="end">
+          <object class="GtkButton" id="btn_time">
+            <property name="label">+1 h</property>
+            <property name="tooltip-text">Demo clock: advance time by 1 hour (billing, daily rollover, reservations, security timers)</property>
           </object>
         </child>
       </object>
     </child>
     <child>
       <object class="GtkBox" id="main_container">
-        <property name="margin-bottom">12</property>
-        <property name="margin-end">12</property>
-        <property name="margin-start">12</property>
-        <property name="margin-top">12</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-end">6</property>
+        <property name="margin-start">6</property>
+        <property name="margin-top">6</property>
         <property name="orientation">vertical</property>
-        <property name="spacing">12</property>
+        <property name="spacing">6</property>
         <child>
           <object class="GtkBox" id="status_bar">
             <property name="homogeneous">True</property>
-            <property name="orientation">horizontal</property>
-            <property name="spacing">16</property>
+            <property name="spacing">8</property>
             <child>
               <object class="GtkFrame" id="frame_total">
                 <child>
                   <object class="GtkBox">
-                    <property name="margin-bottom">8</property>
-                    <property name="margin-top">8</property>
+                    <property name="margin-bottom">2</property>
+                    <property name="margin-top">2</property>
                     <property name="orientation">vertical</property>
-                    <property name="spacing">4</property>
+                    <property name="spacing">0</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label">Capacité Totale</property>
-                        <style>
-                          <class name="dim-label"/>
-                        </style>
+                        <property name="label">Total capacity</property>
+                        <style><class name="dim-label"/></style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_total_spots">
-                        <style>
-                          <class name="title-1"/>
-                        </style>
+                        <property name="label"></property>
+                        <style><class name="title-3"/></style>
                       </object>
                     </child>
                   </object>
@@ -70,24 +67,20 @@
               <object class="GtkFrame" id="frame_available">
                 <child>
                   <object class="GtkBox">
-                    <property name="margin-bottom">8</property>
-                    <property name="margin-top">8</property>
+                    <property name="margin-bottom">2</property>
+                    <property name="margin-top">2</property>
                     <property name="orientation">vertical</property>
-                    <property name="spacing">4</property>
+                    <property name="spacing">0</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label">Places Disponibles</property>
-                        <style>
-                          <class name="dim-label"/>
-                        </style>
+                        <property name="label">Free spaces</property>
+                        <style><class name="dim-label"/></style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_avail_spots">
-                        <style>
-                          <class name="title-1"/>
-                          <class name="success"/>
-                        </style>
+                        <property name="label"></property>
+                        <style><class name="title-3"/><class name="success"/></style>
                       </object>
                     </child>
                   </object>
@@ -98,24 +91,20 @@
               <object class="GtkFrame" id="frame_occupied">
                 <child>
                   <object class="GtkBox">
-                    <property name="margin-bottom">8</property>
-                    <property name="margin-top">8</property>
+                    <property name="margin-bottom">2</property>
+                    <property name="margin-top">2</property>
                     <property name="orientation">vertical</property>
-                    <property name="spacing">4</property>
+                    <property name="spacing">0</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label">Places Occupées</property>
-                        <style>
-                          <class name="dim-label"/>
-                        </style>
+                        <property name="label">Occupied spaces</property>
+                        <style><class name="dim-label"/></style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_occupied_spots">
-                        <style>
-                          <class name="title-1"/>
-                          <class name="warning"/>
-                        </style>
+                        <property name="label"></property>
+                        <style><class name="title-3"/><class name="warning"/></style>
                       </object>
                     </child>
                   </object>
@@ -126,25 +115,20 @@
               <object class="GtkFrame" id="frame_queue">
                 <child>
                   <object class="GtkBox">
-                    <property name="margin-bottom">8</property>
-                    <property name="margin-top">8</property>
+                    <property name="margin-bottom">2</property>
+                    <property name="margin-top">2</property>
                     <property name="orientation">vertical</property>
-                    <property name="spacing">4</property>
+                    <property name="spacing">0</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label">File d'Attente</property>
-                        <style>
-                          <class name="dim-label"/>
-                        </style>
+                        <property name="label">Waiting queue</property>
+                        <style><class name="dim-label"/></style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkLabel" id="lbl_queue_count">
-                        <property name="label"> n Véhicules</property>
-                        <style>
-                          <class name="title-1"/>
-                          <class name="error"/>
-                        </style>
+                        <property name="label"></property>
+                        <style><class name="title-3"/><class name="error"/></style>
                       </object>
                     </child>
                   </object>
@@ -154,373 +138,99 @@
           </object>
         </child>
         <child>
+          <object class="GtkLabel" id="lbl_alert">
+            <property name="visible">False</property>
+            <property name="xalign">0</property>
+            <property name="wrap">True</property>
+            <style><class name="error"/></style>
+          </object>
+        </child>
+        <child>
           <object class="GtkStack" id="main_stack">
             <property name="transition-type">slide-left-right</property>
+            <property name="vexpand">True</property>
             <child>
               <object class="GtkStackPage">
-                <property name="child">
-                  <object class="GtkBox" id="box_parking">
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">12</property>
-                    <child>
-                      <object class="GtkBox" id="box_parking_header">
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">12</property>
-                        <child>
-                          <object class="GtkLabel">
-                            <property name="label">Visualisation par Bloc :</property>
-                            <property name="xalign">0</property>
-                            <style>
-                              <class name="title-2"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkStackSwitcher" id="blocks_stack_switcher">
-                            <property name="halign">start</property>
-                            <property name="hexpand">False</property>
-                            <property name="stack">blocks_stack</property>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkStack" id="blocks_stack">
-                        <property name="transition-type">crossfade</property>
-                        <property name="vexpand">True</property>
-                        <child>
-                          <object class="GtkStackPage">
-                            <property name="child">
-                              <object class="GtkBox">
-                                <property name="orientation">vertical</property>
-                                <property name="spacing">8</property>
-                                <child>
-                                  <object class="GtkLabel">
-                                    <property name="label">Places du Bloc A (Entrée Principale)</property>
-                                    <property name="xalign">0</property>
-                                    <style>
-                                      <class name="dim-label"/>
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkScrolledWindow">
-                                    <property name="vexpand">True</property>
-                                    <child>
-                                      <object class="GtkGridView" id="grid_block_A"/>
-                                    </child>
-                                  </object>
-                                </child>
-                              </object>
-                            </property>
-                            <property name="name">page_block_A</property>
-                            <property name="title">Bloc A</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkStackPage">
-                            <property name="child">
-                              <object class="GtkBox">
-                                <property name="orientation">vertical</property>
-                                <property name="spacing">8</property>
-                                <child>
-                                  <object class="GtkLabel">
-                                    <property name="label">Places du Bloc B (Zone Abonnés / VIP)</property>
-                                    <property name="xalign">0</property>
-                                    <style>
-                                      <class name="dim-label"/>
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkScrolledWindow">
-                                    <property name="vexpand">True</property>
-                                    <child>
-                                      <object class="GtkGridView" id="grid_block_B"/>
-                                    </child>
-                                  </object>
-                                </child>
-                              </object>
-                            </property>
-                            <property name="name">page_block_B</property>
-                            <property name="title">Bloc B</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkStackPage">
-                            <property name="child">
-                              <object class="GtkBox">
-                                <property name="orientation">vertical</property>
-                                <property name="spacing">8</property>
-                                <child>
-                                  <object class="GtkLabel">
-                                    <property name="label">Places du Bloc C (Motos &amp; Deux-roues)</property>
-                                    <property name="xalign">0</property>
-                                    <style>
-                                      <class name="dim-label"/>
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkScrolledWindow">
-                                    <property name="vexpand">True</property>
-                                    <child>
-                                      <object class="GtkGridView" id="grid_block_C"/>
-                                    </child>
-                                  </object>
-                                </child>
-                              </object>
-                            </property>
-                            <property name="name">page_block_C</property>
-                            <property name="title">Bloc C</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkStackPage">
-                            <property name="child">
-                              <object class="GtkBox">
-                                <property name="orientation">vertical</property>
-                                <property name="spacing">8</property>
-                                <child>
-                                  <object class="GtkLabel">
-                                    <property name="label">Places du Bloc D (Utilitaires &amp; Camions)</property>
-                                    <property name="xalign">0</property>
-                                    <style>
-                                      <class name="dim-label"/>
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkScrolledWindow">
-                                    <property name="vexpand">True</property>
-                                    <child>
-                                      <object class="GtkGridView" id="grid_block_D"/>
-                                    </child>
-                                  </object>
-                                </child>
-                              </object>
-                            </property>
-                            <property name="name">page_block_D</property>
-                            <property name="title">Bloc D</property>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                  </object>
-                </property>
                 <property name="name">page_parking</property>
-                <property name="title">Cartographie Parking</property>
+                <property name="title">Map</property>
+                <property name="child"><object class="GtkNotebook" id="blocks_notebook"><property name="scrollable">True</property></object></property>
               </object>
             </child>
             <child>
               <object class="GtkStackPage">
-                <property name="child">
-                  <object class="GtkBox" id="box_movements">
-                    <property name="homogeneous">True</property>
-                    <property name="orientation">horizontal</property>
-                    <property name="spacing">16</property>
-                    <child>
-                      <object class="GtkFrame">
-                        <property name="label">Enregistrer une Entrée (Check-In)</property>
-                        <child>
-                          <object class="GtkBox">
-                            <property name="margin-bottom">12</property>
-                            <property name="margin-end">12</property>
-                            <property name="margin-start">12</property>
-                            <property name="margin-top">12</property>
-                            <property name="orientation">vertical</property>
-                            <property name="spacing">10</property>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label">Immatriculation du véhicule</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkEntry" id="entry_entry_plate">
-                                <property name="placeholder-text">Ex: 123-TN-4567</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label">Type de Véhicule</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkDropDown" id="dropdown_vtype">
-                                <property name="model">
-                                  <object class="GtkStringList">
-                                    <items>
-                                      <item>Voiture Compacte</item>
-                                      <item>SUV / Berline</item>
-                                      <item>Moto / Scooter</item>
-                                      <item>Camion / Utilitaire</item>
-                                    </items>
-                                  </object>
-                                </property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkButton" id="btn_checkin">
-                                <property name="label">Attribuer une Place &amp; Entrer</property>
-                                <style>
-                                  <class name="suggested-action"/>
-                                </style>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkFrame">
-                        <property name="label">Enregistrer une Sortie (Check-Out)</property>
-                        <child>
-                          <object class="GtkBox">
-                            <property name="margin-bottom">12</property>
-                            <property name="margin-end">12</property>
-                            <property name="margin-start">12</property>
-                            <property name="margin-top">12</property>
-                            <property name="orientation">vertical</property>
-                            <property name="spacing">10</property>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label">Immatriculation ou N° Place</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkEntry" id="entry_exit_plate">
-                                <property name="placeholder-text">Ex: 123-TN-4567 ou Place A-12</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel" id="lbl_exit_summary">
-                                <property name="label">Durée: - | Tarif: 0.000 TND</property>
-                                <property name="xalign">0</property>
-                                <style>
-                                  <class name="dim-label"/>
-                                </style>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkButton" id="btn_checkout">
-                                <property name="label">Libérer la Place &amp; Facturer</property>
-                                <style>
-                                  <class name="destructive-action"/>
-                                </style>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                  </object>
-                </property>
                 <property name="name">page_movements</property>
-                <property name="title">Entrées &amp; Sorties</property>
+                <property name="title">In / Out</property>
+                <property name="child"><object class="GtkScrolledWindow"><property name="hscrollbar-policy">never</property><child><object class="GtkBox" id="box_movements"><property name="homogeneous">True</property><property name="orientation">horizontal</property><property name="spacing">16</property>
+<child><object class="GtkFrame"><property name="label">Sign-in</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">4</property><property name="margin-top">6</property><property name="margin-bottom">6</property><property name="margin-start">12</property><property name="margin-end">12</property><child><object class="GtkLabel"><property name="label">User id</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="entry_user_id"><property name="placeholder-text">Ex: U-1024</property></object></child><child><object class="GtkLabel"><property name="label">Vehicle plate</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="entry_entry_plate"><property name="placeholder-text">Ex: 123-TN-4567</property></object></child><child><object class="GtkLabel"><property name="label">Vehicle type (binary tree of types)</property><property name="xalign">0</property></object></child><child><object class="GtkDropDown" id="dropdown_vtype"><property name="model"><object class="GtkStringList"><items><item>-</item></items></object></property></object></child><child><object class="GtkLabel"><property name="label">Customer</property><property name="xalign">0</property></object></child><child><object class="GtkDropDown" id="dropdown_utype"><property name="model"><object class="GtkStringList"><items><item>Visitor</item><item>VIP</item></items></object></property></object></child><child><object class="GtkCheckButton" id="chk_access"><property name="label">Accessibility user</property></object></child><child><object class="GtkCheckButton" id="chk_phone"><property name="label">Has the phone app</property><property name="active">True</property></object></child><child><object class="GtkCheckButton" id="chk_terms"><property name="label">Accepts T&amp;C (standard place)</property></object></child><child><object class="GtkLabel"><property name="label">Payment</property><property name="xalign">0</property></object></child><child><object class="GtkDropDown" id="dropdown_pay"><property name="model"><object class="GtkStringList"><items><item>Cash</item><item>Credit card</item></items></object></property></object></child><child><object class="GtkEntry" id="entry_card"><property name="placeholder-text">Card id (if credit card)</property></object></child><child><object class="GtkButton" id="btn_checkin"><property name="label">Sign in &amp; queue</property><style><class name="suggested-action"/></style></object></child><child><object class="GtkButton" id="btn_reserve"><property name="label">Reserve a place (VIP + phone)</property></object></child></object></child></object></child>
+<child><object class="GtkFrame"><property name="label">Exit / clock-in</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">4</property><property name="margin-top">6</property><property name="margin-bottom">6</property><property name="margin-start">12</property><property name="margin-end">12</property><child><object class="GtkLabel"><property name="label">Plate</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="entry_exit_plate"><property name="placeholder-text">Ex: 123-TN-4567</property></object></child><child><object class="GtkLabel" id="lbl_exit_summary"><property name="label">Duration: - | Fare: 0.000 TND</property><property name="xalign">0</property><property name="wrap">True</property><style><class name="dim-label"/></style></object></child><child><object class="GtkButton" id="btn_guide"><property name="label">Guide to a place (auto)</property></object></child><child><object class="GtkButton" id="btn_clockin"><property name="label">Clock in (reserved)</property></object></child><child><object class="GtkButton" id="btn_checkout"><property name="label">Release the place &amp; bill</property><style><class name="destructive-action"/></style></object></child><child><object class="GtkLabel" id="lbl_web"><property name="xalign">0</property><property name="wrap">True</property><property name="selectable">True</property><style><class name="dim-label"/></style></object></child><child><object class="GtkLabel" id="lbl_feedback"><property name="label"></property><property name="xalign">0</property><property name="wrap">True</property><property name="vexpand">True</property><property name="yalign">0</property></object></child></object></child></object></child>
+</object></child></object></property>
               </object>
             </child>
             <child>
               <object class="GtkStackPage">
-                <property name="child">
-                  <object class="GtkBox" id="box_queue">
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">10</property>
-                    <child>
-                      <object class="GtkBox">
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">8</property>
-                        <child>
-                          <object class="GtkLabel">
-                            <property name="hexpand">True</property>
-                            <property name="label">Véhicules en attente de place</property>
-                            <property name="xalign">0</property>
-                            <style>
-                              <class name="title-2"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkButton" id="btn_pop_queue">
-                            <property name="label">Admettre le Prochain Véhicule</property>
-                            <style>
-                              <class name="accent"/>
-                            </style>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkScrolledWindow">
-                        <property name="vexpand">True</property>
-                        <child>
-                          <object class="GtkColumnView" id="view_queue"/>
-                        </child>
-                      </object>
-                    </child>
-                  </object>
-                </property>
                 <property name="name">page_queue</property>
-                <property name="title">File d'Attente (FIFO)</property>
+                <property name="title">Queues</property>
+                <property name="child"><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property>
+<child><object class="GtkBox"><property name="spacing">12</property>
+  <child><object class="GtkLabel"><property name="label">Waiting vehicles</property><property name="hexpand">True</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
+  <child><object class="GtkLabel"><property name="label">Automatic admission</property></object></child>
+  <child><object class="GtkSwitch" id="switch_auto"><property name="valign">center</property></object></child>
+  <child><object class="GtkButton" id="btn_pop_queue"><property name="label">Admit next vehicle</property><style><class name="accent"/></style></object></child>
+</object></child>
+<child><object class="GtkBox" id="box_queue"><property name="homogeneous">True</property><property name="spacing">12</property><property name="vexpand">True</property>
+  <child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">6</property><property name="hexpand">True</property>
+      <child><object class="GtkLabel"><property name="label">VIP queue</property><property name="xalign">0</property><style><class name="title-4"/></style></object></child>
+      <child><object class="GtkScrolledWindow"><property name="vexpand">True</property><property name="has-frame">True</property>
+        <child><object class="GtkListBox" id="list_vip_queue"><property name="selection-mode">none</property></object></child></object></child>
+    </object></child>
+  <child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">6</property><property name="hexpand">True</property>
+      <child><object class="GtkLabel"><property name="label">Visitor queue</property><property name="xalign">0</property><style><class name="title-4"/></style></object></child>
+      <child><object class="GtkScrolledWindow"><property name="vexpand">True</property><property name="has-frame">True</property>
+        <child><object class="GtkListBox" id="list_visitor_queue"><property name="selection-mode">none</property></object></child></object></child>
+    </object></child>
+  <child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">6</property><property name="hexpand">True</property>
+      <child><object class="GtkLabel"><property name="label">Inside: choosing a place</property><property name="xalign">0</property><style><class name="title-4"/></style></object></child>
+      <child><object class="GtkScrolledWindow"><property name="vexpand">True</property><property name="has-frame">True</property>
+        <child><object class="GtkListBox" id="list_inside"><property name="selection-mode">none</property></object></child></object></child>
+    </object></child>
+  <child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">6</property><property name="hexpand">True</property>
+      <child><object class="GtkLabel"><property name="label">Reservations</property><property name="xalign">0</property><style><class name="title-4"/></style></object></child>
+      <child><object class="GtkScrolledWindow"><property name="vexpand">True</property><property name="has-frame">True</property>
+        <child><object class="GtkListBox" id="list_reservations"><property name="selection-mode">none</property></object></child></object></child>
+    </object></child>
+</object></child></object></property>
               </object>
             </child>
             <child>
               <object class="GtkStackPage">
-                <property name="child">
-                  <object class="GtkBox" id="box_stats">
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">12</property>
-                    <child>
-                      <object class="GtkLabel">
-                        <property name="label">Indicateurs de Performance du Parking</property>
-                        <property name="xalign">0</property>
-                        <style>
-                          <class name="title-2"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkBox">
-                        <property name="homogeneous">True</property>
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">12</property>
-                        <child>
-                          <object class="GtkFrame">
-                            <property name="label">Taux d'Occupation (%)</property>
-                            <child>
-                              <object class="GtkProgressBar" id="progress_occupancy">
-                                <property name="fraction">0.01</property>
-                                <property name="margin-bottom">16</property>
-                                <property name="margin-end">12</property>
-                                <property name="margin-start">12</property>
-                                <property name="margin-top">16</property>
-                                <property name="show-text">True</property>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkFrame">
-                            <property name="label">Recette Totale du Jour</property>
-                            <child>
-                              <object class="GtkLabel" id="lbl_revenue">
-                                <property name="label">000.0000000001 TND</property>
-                                <style>
-                                  <class name="title-1"/>
-                                  <class name="success"/>
-                                </style>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                  </object>
-                </property>
                 <property name="name">page_stats</property>
-                <property name="title">Statistiques &amp; Rapports</property>
+                <property name="title">Statistics</property>
+                <property name="child"><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property>
+<child><object class="GtkLabel"><property name="label">Parking performance indicators</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
+<child><object class="GtkFrame"><property name="label">Occupancy</property><child><object class="GtkProgressBar" id="progress_occupancy"><property name="show-text">True</property><property name="margin-top">16</property><property name="margin-bottom">16</property><property name="margin-start">12</property><property name="margin-end">12</property></object></child></object></child>
+<child><object class="GtkFrame"><property name="label">Revenue today</property><child><object class="GtkLabel" id="lbl_revenue"><property name="label">0.000 TND</property><style><class name="title-2"/><class name="success"/></style></object></child></object></child>
+<child><object class="GtkLabel" id="lbl_stats"><property name="wrap">True</property><property name="xalign">0</property><property name="yalign">0</property><property name="vexpand">True</property><property name="selectable">True</property></object></child></object></property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkStackPage">
+                <property name="name">page_journal</property>
+                <property name="title">Journal</property>
+                <property name="child"><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property>
+<child><object class="GtkLabel"><property name="label">Activity journal (stack - newest first)</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
+<child><object class="GtkScrolledWindow"><property name="vexpand">True</property><property name="has-frame">True</property><child><object class="GtkListBox" id="list_journal"><property name="selection-mode">none</property></object></child></object></child></object></property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkStackPage">
+                <property name="name">page_settings</property>
+                <property name="title">Settings</property>
+                <property name="child"><object class="GtkScrolledWindow"><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">12</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property>
+<child><object class="GtkLabel"><property name="label">Parking configuration</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
+<child><object class="GtkLabel" id="lbl_cfg_msg"><property name="xalign">0</property><property name="wrap">True</property></object></child>
+<child><object class="GtkFrame"><property name="label">Layout (rebuilds the parking - only when it is empty)</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property><child><object class="GtkLabel"><property name="label">Blocks: letter:lines x columns, comma separated</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_blocks"><property name="placeholder-text">A:4x6,B:4x6</property></object></child><child><object class="GtkLabel"><property name="label">VIP standard spaces</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_vip_std"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">VIP accessibility spaces</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_vip_acc"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Visitor accessibility spaces (2+ accessibility overall)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_vis_acc"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Optional exact ids - VIP standard (e.g. A01,A02)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_vip_ids"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Optional exact ids - VIP accessibility</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_accvip_ids"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Optional exact ids - visitor accessibility</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_accvis_ids"><property name="placeholder-text"></property></object></child><child><object class="GtkButton" id="btn_apply_layout"><property name="label">Apply layout</property><style><class name="suggested-action"/></style></object></child></object></child></object></child>
+<child><object class="GtkFrame"><property name="label">Pricing &amp; rules (applied live)</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property><child><object class="GtkLabel"><property name="label">Offset - fixed fee at the start (TND)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_offset"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Price of one hour (TND)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_hour"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">VIP queue capacity</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_vipq"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Visitor queue capacity</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_visq"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Entrance lanes (2 or 3)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_lanes"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Reservation expires after (minutes)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_timeout"><property name="placeholder-text"></property></object></child><child><object class="GtkLabel"><property name="label">Security intervention fee (TND)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_secfee"/></child><child><object class="GtkLabel"><property name="label">Tolerance before security is sent (minutes)</property><property name="xalign">0</property></object></child><child><object class="GtkEntry" id="cfg_tolerance"/></child><child><object class="GtkCheckButton" id="chk_web_lan"><property name="label">Allow phones on the same network (no password!)</property></object></child><child><object class="GtkButton" id="btn_apply_pricing"><property name="label">Apply pricing &amp; rules</property><style><class name="suggested-action"/></style></object></child></object></child></object></child>
+</object></child></object></property>
               </object>
             </child>
           </object>

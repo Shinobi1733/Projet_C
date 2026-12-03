@@ -79,6 +79,41 @@ unsigned queue_size(const queue *q) {
 int queue_is_empty(const queue *q) {
     return q==NULL || q->queue_size == 0;
 }
+void queue_foreach(const queue *q, queue_visit_fn fn, void *user_data) {
+    if (q == NULL || fn == NULL) {
+        return;
+    }
+    for (const element *e = q->head; e != NULL; e = e->next) {
+        fn(e->data, user_data);
+    }
+}
+
+int queue_remove(queue *q, void *data) {
+    if (q == NULL) {
+        return 0;
+    }
+    element *prev = NULL;
+    for (element *e = q->head; e != NULL; prev = e, e = e->next) {
+        if (e->data != data) {
+            continue;
+        }
+        if (prev == NULL) {
+            q->head = e->next;
+        } else {
+            prev->next = e->next;
+        }
+        if (q->tail == e) {
+            q->tail = prev;
+        }
+        free(e);
+        q->queue_size--;
+        return 1;
+    }
+    return 0;
+}
+
+/* NOTE: frees the stored data too. Drain the queue with queue_dequeue() first
+ * if the data is owned elsewhere. */
 void queue_free(queue *q) {
     if (q == NULL) {
         return;

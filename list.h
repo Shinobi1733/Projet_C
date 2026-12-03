@@ -21,4 +21,9 @@ void *list_get(const list *l, unsigned index);
 unsigned list_size(const list *l);
 int list_is_empty(const list *l);
 
+typedef void (*list_visit_fn)(void *data, void *user_data);
+void list_foreach(const list *l, list_visit_fn fn, void *user_data);
+/* Remove the first node whose data pointer == data (data NOT freed). 1 = removed. */
+int list_remove_ptr(list *l, const void *data);
+
 #endif //PROJET_C_LINKED_LIST_H
