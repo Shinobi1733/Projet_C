@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Smart Parking
+Comment=Smart Parking management application
+Exec=Projet_C
+Terminal=false
+Type=Application
+Categories=Utility;

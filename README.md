@@ -13,6 +13,9 @@ Config (`parking.cfg`) and history (`history.dat`) live in the user data dir (`s
 First launch opens **Settings**: blocks `A:4x6,B:3x5`, VIP / accessibility counts, optional exact ids (`A03`), parking prices, VIP monthly subscription fee, security fee, timers.
 Fewer than 2 accessibility spaces → an alert asks to call 199.
 
+## Release packages
+On Linux, build a Debian package with `cpack --config build/CPackConfig.cmake -G DEB -B dist` after configuring and building. A `v*` tag builds the Windows ZIP and Linux `.deb` and attaches both to the GitHub release.
+
 ## Customer journey (the notes)
 1. **Sign in** (phone web app or the host form for phoneless visitors): instantaneous; the customer is queued or discarded
    (queue full, duplicate, or no place could ever serve him). A VIP without phone is a visitor.
