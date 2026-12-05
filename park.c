@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
 #define JOURNAL_KEEP     200
@@ -795,6 +796,85 @@ void park_stats(const ParkingManager *pm, ParkStats *st) {
     st->revenue_today += st->vip_subscription_daily_revenue;
     st->revenue_total += st->vip_subscription_daily_revenue;
     st->rollover_total = pm->rollover_total;
+}
+
+static time_t local_day_start(time_t value) {
+    const struct tm *current = localtime(&value);
+    if (!current) return (time_t)-1;
+    struct tm day = *current;
+    day.tm_hour = 0;
+    day.tm_min = 0;
+    day.tm_sec = 0;
+    day.tm_isdst = -1;
+    return mktime(&day);
+}
+
+static int compare_days_desc(const void *left, const void *right) {
+    time_t a = *(const time_t *)left;
+    time_t b = *(const time_t *)right;
+    return a < b ? 1 : a > b ? -1 : 0;
+}
+
+bool park_history_dates(const ParkingManager *pm, time_t **dates, size_t *count) {
+    if (!pm || !dates || !count) return false;
+    *dates = NULL;
+    *count = 0;
+
+    size_t capacity = list_size(pm->history);
+    if (!capacity) return true;
+    if (capacity > SIZE_MAX / sizeof **dates) return false;
+    time_t *result = malloc(capacity * sizeof *result);
+    if (!result) return false;
+
+    size_t length = 0;
+    for (unsigned i = 0; i < list_size(pm->history); i++) {
+        const SessionRec *rec = list_get(pm->history, i);
+        time_t day = local_day_start((time_t)rec->out);
+        if (day != (time_t)-1) result[length++] = day;
+    }
+    qsort(result, length, sizeof *result, compare_days_desc);
+
+    size_t unique = 0;
+    for (size_t i = 0; i < length; i++) {
+        if (unique == 0 || result[i] != result[unique - 1]) result[unique++] = result[i];
+    }
+    *dates = result;
+    *count = unique;
+    return true;
+}
+
+typedef struct {
+    time_t day;
+    ParkDailyStats *stats;
+    double total_min;
+} DailyStatCtx;
+
+static void daily_stat_visit(void *data, void *user) {
+    const SessionRec *rec = data;
+    DailyStatCtx *ctx = user;
+    if (!same_day((time_t)rec->out, ctx->day)) return;
+
+    ctx->stats->completed_stays++;
+    ctx->stats->parking_revenue += rec->amount;
+    if (rec->flags & SESS_FINED) ctx->stats->fined_stays++;
+    ctx->total_min += (double)(rec->out - rec->in) / 60.0;
+    if (rec->vehicule_type >= 0 && rec->vehicule_type < VTYPE_TOTAL)
+        ctx->stats->by_type[rec->vehicule_type]++;
+}
+
+bool park_stats_for_day(const ParkingManager *pm, time_t day, ParkDailyStats *st) {
+    if (!pm || !st || local_day_start(day) == (time_t)-1) return false;
+    memset(st, 0, sizeof *st);
+    DailyStatCtx ctx = { day, st, 0.0 };
+    list_foreach(pm->history, daily_stat_visit, &ctx);
+    if (st->completed_stays) st->avg_stay_min = ctx.total_min / st->completed_stays;
+
+    if (same_day(day, park_now(pm))) {
+        st->vip_subscribers = park_vip_subscriber_count(pm);
+        st->vip_subscription_revenue = st->vip_subscribers * pm->vip_monthly_fee / 30.0;
+        st->vip_subscription_revenue_available = true;
+    }
+    return true;
 }
 
 /* ====================================================================

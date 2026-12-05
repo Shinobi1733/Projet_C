@@ -39,6 +39,16 @@ static int free_borrowed(ParkingManager *pm) {
             }
     return n;
 }
+static time_t local_time(int year, int month, int day, int hour, int minute) {
+    struct tm value = { 0 };
+    value.tm_year = year - 1900;
+    value.tm_mon = month - 1;
+    value.tm_mday = day;
+    value.tm_hour = hour;
+    value.tm_min = minute;
+    value.tm_isdst = -1;
+    return mktime(&value);
+}
 static ParkingManager *make(int lines, int cols, int vs, int va, int ha) {
     ParkConfig cfg;
     park_config_default(&cfg);
@@ -270,6 +280,11 @@ int main(void) {
     park_apply_pricing(pm_vip, &vip_price_cfg);
     park_stats(pm_vip, &st);
     CHECK(NEAR(st.vip_subscription_daily_revenue, 3.0) && NEAR(st.revenue_today, 3.0));
+    ParkDailyStats vip_day_stats;
+    CHECK(park_stats_for_day(pm_vip, park_now(pm_vip), &vip_day_stats) &&
+          vip_day_stats.vip_subscription_revenue_available &&
+          vip_day_stats.vip_subscribers == 2 &&
+          NEAR(vip_day_stats.vip_subscription_revenue, 3.0));
     CHECK(storage_save_subscriptions("/tmp/t-vip.txt", pm_vip));
     ParkingManager *pm_vip_loaded = make(1, 4, 0, 1, 1);
     CHECK(storage_load_subscriptions("/tmp/t-vip.txt", pm_vip_loaded) == 2);
@@ -287,6 +302,51 @@ int main(void) {
     CHECK(storage_load_history("/tmp/t.hist", pm2) == 1);
     park_stats(pm2, &st);
     CHECK(st.exits_total == 1 && st.revenue_total > 0 && st.by_type[2] == 1);
+
+    remove("/tmp/t-daily.hist");
+    SessionRec daily_rec = { 0 };
+    daily_rec.user_type = USER_NORMAL;
+    daily_rec.user_state = USER_STANDARD;
+    daily_rec.vehicule_type = 0;
+    daily_rec.flags = SESS_FINED;
+    daily_rec.in = local_time(2025, 1, 2, 10, 0);
+    daily_rec.out = local_time(2025, 1, 2, 11, 0);
+    daily_rec.amount = 10.0;
+    daily_rec.paid_before = 3.0;
+    CHECK(storage_append_history("/tmp/t-daily.hist", &daily_rec));
+    daily_rec.flags = 0;
+    daily_rec.vehicule_type = 1;
+    daily_rec.in = local_time(2025, 1, 2, 11, 0);
+    daily_rec.out = local_time(2025, 1, 2, 13, 0);
+    daily_rec.amount = 4.0;
+    daily_rec.paid_before = 0.0;
+    CHECK(storage_append_history("/tmp/t-daily.hist", &daily_rec));
+    daily_rec.vehicule_type = 2;
+    daily_rec.in = local_time(2025, 1, 3, 15, 0);
+    daily_rec.out = local_time(2025, 1, 3, 17, 0);
+    daily_rec.amount = 9.0;
+    daily_rec.paid_before = 2.0;
+    CHECK(storage_append_history("/tmp/t-daily.hist", &daily_rec));
+    ParkingManager *pm_daily = make(1, 4, 0, 1, 1);
+    CHECK(storage_load_history("/tmp/t-daily.hist", pm_daily) == 3);
+    time_t *registered_days = NULL;
+    size_t registered_count = 0;
+    CHECK(park_history_dates(pm_daily, &registered_days, &registered_count) &&
+          registered_count == 2 &&
+          registered_days[0] == local_time(2025, 1, 3, 0, 0) &&
+          registered_days[1] == local_time(2025, 1, 2, 0, 0));
+    ParkDailyStats daily_stats;
+    CHECK(park_stats_for_day(pm_daily, registered_days[1], &daily_stats) &&
+          daily_stats.completed_stays == 2 && daily_stats.fined_stays == 1 &&
+          NEAR(daily_stats.parking_revenue, 14.0) && NEAR(daily_stats.avg_stay_min, 90.0) &&
+          !daily_stats.vip_subscription_revenue_available &&
+          daily_stats.by_type[0] == 1 && daily_stats.by_type[1] == 1);
+    CHECK(park_stats_for_day(pm_daily, registered_days[0], &daily_stats) &&
+          daily_stats.completed_stays == 1 && NEAR(daily_stats.parking_revenue, 9.0) &&
+          daily_stats.by_type[2] == 1);
+    free(registered_days);
+    park_free(pm_daily);
+    remove("/tmp/t-daily.hist");
 
     FILE *legacy_file = fopen("/tmp/t3.hist", "wb");
     CHECK(legacy_file != NULL);

@@ -139,6 +139,7 @@ function profileParameters() {
     vt: String(profile.vt),
     acc: profile.acc ? "1" : "0",
     terms: profile.terms ? "1" : "0",
+    pay: profile.pay,
     card: profile.pay === "card" ? profile.card : ""
   };
 }
@@ -146,7 +147,7 @@ function profileParameters() {
 function updateVipOffer() {
   const label = $("#vip-offer");
   if (label) {
-    label.textContent = `${money(vipMonthlyFee)} per month. Subscribe to reserve a space and join the VIP queue.`;
+    label.textContent = `${money(vipMonthlyFee)} per month. A card payment method and reference are required.`;
   }
 }
 
@@ -383,6 +384,7 @@ function validateProfile(candidate) {
   if (!Number.isInteger(candidate.vt) || candidate.vt < 0 || candidate.vt >= ACTIVE_TYPE_COUNT) {
     return "Choose your vehicle type from the project tree.";
   }
+  if (candidate.vip && candidate.pay !== "card") return "Select card payment to subscribe to VIP.";
   if (candidate.pay === "card" && !candidate.card) return "Enter a card reference, not a card number.";
   return "";
 }
@@ -395,6 +397,7 @@ function buildActionButton(label, endpoint, extra = {}, style = "secondary") {
   button.disabled = actionInProgress;
   button.addEventListener("click", () => runAction(endpoint, extra));
   actionPanel.append(button);
+  return button;
 }
 
 function renderStatus(status, grid) {
@@ -469,12 +472,20 @@ function renderStatus(status, grid) {
 }
 
 function addSubscriptionButton(subscribed) {
-  buildActionButton(
-    subscribed ? "Cancel VIP subscription" : `Subscribe to VIP · ${money(vipMonthlyFee)}/month`,
+  const canSubscribe = profile.pay === "card" && Boolean(profile.card.trim());
+  const button = buildActionButton(
+    subscribed ? "Cancel VIP subscription" : canSubscribe ? `Subscribe to VIP · ${money(vipMonthlyFee)}/month` : "VIP subscription requires a card",
     subscribed ? "cancel-vip" : "subscribe",
-    { uid: profile.uid, plate: profile.plate },
+    profileParameters(),
     subscribed ? "danger" : "secondary"
   );
+  if (!subscribed && !canSubscribe) {
+    button.disabled = true;
+    const hint = document.createElement("small");
+    hint.className = "vip-payment-hint";
+    hint.textContent = "Choose card payment and add a card reference before subscribing.";
+    actionPanel.append(hint);
+  }
 }
 
 function money(amount) {
@@ -802,7 +813,7 @@ setupForm.addEventListener("submit", async (event) => {
   submit.disabled = true;
   try {
     if (candidate.vip) {
-      const membership = await api("subscribe", { uid: candidate.uid, plate: candidate.plate });
+      const membership = await api("subscribe", { uid: candidate.uid, plate: candidate.plate, pay: candidate.pay, card: candidate.card });
       if (!membership.ok) throw new Error(membership.msg || "Could not activate the VIP subscription.");
       candidate.vip = true;
       vipMonthlyFee = Number(membership.monthly_fee) || vipMonthlyFee;

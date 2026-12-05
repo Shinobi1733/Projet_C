@@ -25,6 +25,9 @@ typedef struct App {
     char hist_path[512];
     char subscriptions_path[512];
     GPtrArray *cells;                 /* one GtkButton per parking space */
+    GArray *stats_days;               /* time_t values for days represented in history storage */
+    time_t selected_stats_day;
+    bool updating_stats_days;
     guint timer;
     bool web_ok;
 } App;
@@ -355,6 +358,125 @@ static void journal_row(const JournalEntry *e, void *user) {
     g_free(s);
 }
 
+static void refresh_daily_stats(App *app) {
+    time_t *dates = NULL;
+    size_t count = 0;
+    GtkDropDown *dropdown = GTK_DROP_DOWN(W("dropdown_stats_date"));
+    GtkWidget *stats_label = W("lbl_stats");
+    if (!park_history_dates(app->pm, &dates, &count)) {
+        gtk_widget_set_sensitive(GTK_WIDGET(dropdown), FALSE);
+        gtk_label_set_text(GTK_LABEL(W("lbl_revenue")), "—");
+        gtk_label_set_text(GTK_LABEL(stats_label), "Could not read the recorded dates from parking history.");
+        return;
+    }
+
+    bool dates_changed = count != app->stats_days->len;
+    for (size_t i = 0; !dates_changed && i < count; i++)
+        dates_changed = dates[i] != g_array_index(app->stats_days, time_t, (guint)i);
+
+    if (dates_changed) {
+        guint selected = GTK_INVALID_LIST_POSITION;
+        GtkStringList *model = gtk_string_list_new(NULL);
+        g_array_set_size(app->stats_days, 0);
+        for (size_t i = 0; i < count; i++) {
+            char date_text[32];
+            const struct tm *date = localtime(&dates[i]);
+            if (date && strftime(date_text, sizeof date_text, "%Y-%m-%d", date))
+                gtk_string_list_append(model, date_text);
+            g_array_append_val(app->stats_days, dates[i]);
+            if (dates[i] == app->selected_stats_day) selected = (guint)i;
+        }
+        if (count && selected == GTK_INVALID_LIST_POSITION) selected = 0;
+        app->updating_stats_days = true;
+        gtk_drop_down_set_model(dropdown, G_LIST_MODEL(model));
+        gtk_drop_down_set_selected(dropdown, selected);
+        app->updating_stats_days = false;
+        app->selected_stats_day = selected < count ? dates[selected] : 0;
+        g_object_unref(model);
+    }
+    free(dates);
+
+    gtk_widget_set_sensitive(GTK_WIDGET(dropdown), count > 0);
+    if (!count) {
+        gtk_label_set_text(GTK_LABEL(W("lbl_revenue")), "0.000 TND");
+        gtk_frame_set_label(GTK_FRAME(W("frame_stats_revenue")), "Revenue for selected date");
+        gtk_label_set_text(GTK_LABEL(stats_label),
+                           "No completed stays are registered in storage yet. Dates appear here when a stay is recorded.");
+        return;
+    }
+
+    ParkDailyStats stats;
+    if (!park_stats_for_day(app->pm, app->selected_stats_day, &stats)) {
+        gtk_label_set_text(GTK_LABEL(stats_label), "Could not calculate statistics for the selected date.");
+        return;
+    }
+
+    char date_text[32] = "Unknown date";
+    struct tm *date = localtime(&app->selected_stats_day);
+    if (date) strftime(date_text, sizeof date_text, "%Y-%m-%d", date);
+    double total_revenue = stats.parking_revenue;
+    if (stats.vip_subscription_revenue_available) total_revenue += stats.vip_subscription_revenue;
+    char *frame_label = g_strdup_printf("Revenue attributed to %s", date_text);
+    gtk_frame_set_label(GTK_FRAME(W("frame_stats_revenue")), frame_label);
+    g_free(frame_label);
+    char *revenue = g_strdup_printf("%.3f TND", total_revenue);
+    gtk_label_set_text(GTK_LABEL(W("lbl_revenue")), revenue);
+    g_free(revenue);
+
+    GString *text = g_string_new(NULL);
+    g_string_append_printf(text, "Completed stays: %d (%d with a security fee)\n",
+                           stats.completed_stays, stats.fined_stays);
+    g_string_append_printf(text, "Completed-stay revenue: %.3f TND (attributed by completion date)\n",
+                           stats.parking_revenue);
+    g_string_append_printf(text, "Average stay: %.1f minutes\n", stats.avg_stay_min);
+    if (stats.vip_subscription_revenue_available) {
+        g_string_append_printf(text, "VIP subscriptions: %d active | daily accrual %.3f TND\n",
+                               stats.vip_subscribers, stats.vip_subscription_revenue);
+    } else {
+        g_string_append(text, "VIP subscription accrual for past dates is not recorded in the existing storage.\n");
+    }
+    g_string_append(text, "\nStays by vehicle type:\n");
+    static const struct { const char *path; int first; } type_groups[] = {
+        { "2-wheeled > cycles > electric", 0 },
+        { "2-wheeled > cycles > manual", 2 },
+        { "2-wheeled > motocycles > electric", 4 },
+        { "2-wheeled > motocycles > normal (fuel)", 6 },
+        { "4-wheeled > light_cars > fuel_cars", 8 },
+        { "4-wheeled > light_cars > e_cars > hybrid", 10 },
+        { "4-wheeled > light_cars > e_cars > pure electric", 12 },
+        { "4-wheeled > heavy_cars > e_heavy > hybrid", 14 },
+        { "4-wheeled > heavy_cars > e_heavy > pure electric", 16 },
+        { "4-wheeled > heavy_cars > fuel_heavy", 18 }
+    };
+    for (size_t group = 0; group < G_N_ELEMENTS(type_groups); group++) {
+        int first = type_groups[group].first;
+        g_string_append_printf(text, "   %s: %s %d | %s %d\n", type_groups[group].path,
+                               vtype_name(first), stats.by_type[first],
+                               vtype_name(first + 1), stats.by_type[first + 1]);
+    }
+    bool has_legacy = false;
+    for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++) has_legacy |= stats.by_type[i] > 0;
+    if (has_legacy) {
+        g_string_append(text, "   Legacy history types:\n");
+        for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++)
+            if (stats.by_type[i] > 0)
+                g_string_append_printf(text, "      %-28s %d\n", vtype_name(i), stats.by_type[i]);
+    }
+    gtk_label_set_text(GTK_LABEL(stats_label), text->str);
+    g_string_free(text, TRUE);
+}
+
+static void on_stats_day_changed(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)object;
+    (void)spec;
+    App *app = data;
+    if (app->updating_stats_days) return;
+    guint selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_stats_date")));
+    if (selected >= app->stats_days->len) return;
+    app->selected_stats_day = g_array_index(app->stats_days, time_t, selected);
+    refresh_daily_stats(app);
+}
+
 static void refresh(App *app) {
     ParkingManager *pm = app->pm;
     ParkStats st;
@@ -393,54 +515,7 @@ static void refresh(App *app) {
     clear_list(jl);
     park_journal_foreach(pm, 150, journal_row, jl);
 
-    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(W("progress_occupancy")), st.occupancy_pct / 100.0);
-    s = g_strdup_printf("%.1f %%", st.occupancy_pct);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(W("progress_occupancy")), s);
-    g_free(s);
-    s = g_strdup_printf("%.3f TND", st.revenue_today);
-    gtk_label_set_text(GTK_LABEL(W("lbl_revenue")), s);
-    g_free(s);
-
-    GString *t = g_string_new(NULL);
-    g_string_append_printf(t, "Free spaces by category:  VIP standard %d | VIP accessibility %d | visitor standard %d | visitor accessibility %d\n",
-                           pm->fvs, pm->favs, pm->fes, pm->faes);
-    g_string_append_printf(t, "Vehicles inside the system: %d  (reserved %d, looking for a place %d, on a wrong place %d, security %d)\n",
-                           park_vehicles_inside(pm), st.reserved, st.searching, st.wrong_place, st.security);
-    g_string_append_printf(t, "Finished stays: %d (%d with a security fee) | total revenue incl. today's VIP accrual %.3f TND | average stay %.1f min\n",
-                           st.exits_total, st.fined_sessions, st.revenue_total, st.avg_stay_min);
-    g_string_append_printf(t, "Charged to credit cards at daily rollovers: %.3f TND\n", st.rollover_total);
-    g_string_append_printf(t, "Pricing: offset %.3f TND + max(h, h x duration) with h = %.3f TND / hour. Security fee %.3f TND, tolerance %d min.\n\n",
-                           pm->offset, pm->hour_price, pm->security_fee, pm->wrong_tolerance_min);
-    g_string_append_printf(t, "VIP subscriptions: %d active | monthly fee %.3f TND | daily subscription revenue %.3f TND\n",
-                           st.vip_subscribers, app->cfg.vip_monthly_fee, st.vip_subscription_daily_revenue);
-    g_string_append(t, "Stays by vehicle type (current hierarchy):\n");
-    static const struct { const char *path; int first; } type_groups[] = {
-        { "2-wheeled > cycles > electric", 0 },
-        { "2-wheeled > cycles > manual", 2 },
-        { "2-wheeled > motocycles > electric", 4 },
-        { "2-wheeled > motocycles > normal (fuel)", 6 },
-        { "4-wheeled > light_cars > fuel_cars", 8 },
-        { "4-wheeled > light_cars > e_cars > hybrid", 10 },
-        { "4-wheeled > light_cars > e_cars > pure electric", 12 },
-        { "4-wheeled > heavy_cars > e_heavy > hybrid", 14 },
-        { "4-wheeled > heavy_cars > e_heavy > pure electric", 16 },
-        { "4-wheeled > heavy_cars > fuel_heavy", 18 }
-    };
-    for (size_t group = 0; group < G_N_ELEMENTS(type_groups); group++) {
-        int first = type_groups[group].first;
-        g_string_append_printf(t, "   %s: %s %d | %s %d\n", type_groups[group].path,
-                               vtype_name(first), st.by_type[first],
-                               vtype_name(first + 1), st.by_type[first + 1]);
-    }
-    bool has_legacy = false;
-    for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++) has_legacy |= st.by_type[i] > 0;
-    if (has_legacy) {
-        g_string_append(t, "   Legacy history types:\n");
-        for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++)
-            if (st.by_type[i] > 0) g_string_append_printf(t, "      %-28s %d\n", vtype_name(i), st.by_type[i]);
-    }
-    gtk_label_set_text(GTK_LABEL(W("lbl_stats")), t->str);
-    g_string_free(t, TRUE);
+    refresh_daily_stats(app);
 }
 
 /* ------------------------------------------------------------ actions */
@@ -728,6 +803,7 @@ static void on_window_destroy(GtkWidget *w, gpointer data) {
     web_stop();
     park_free(app->pm);
     g_ptr_array_free(app->cells, TRUE);
+    g_array_unref(app->stats_days);
     g_object_unref(app->builder);
     g_free(app);
 }
@@ -755,6 +831,7 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
         return;
     }
     g_free(ui_path);
+    app->stats_days = g_array_new(FALSE, FALSE, sizeof(time_t));
     app->window = W("main_window");
     gtk_window_set_application(GTK_WINDOW(app->window), gapp);
     load_css();
@@ -801,6 +878,7 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
     CONNECT("btn_apply_pricing", "clicked", on_apply_pricing);
     CONNECT("btn_apply_layout", "clicked", on_apply_layout);
     CONNECT("entry_exit_plate", "changed", on_exit_plate_changed);
+    g_signal_connect(W("dropdown_stats_date"), "notify::selected", G_CALLBACK(on_stats_day_changed), app);
     g_signal_connect(app->window, "destroy", G_CALLBACK(on_window_destroy), app);
 
     update_web(app);

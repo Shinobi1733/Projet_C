@@ -16,6 +16,9 @@ Fewer than 2 accessibility spaces → an alert asks to call 199.
 ## Release packages
 On Linux, build a Debian package with `cpack --config build/CPackConfig.cmake -G DEB -B dist` after configuring and building. A `v*` tag builds the Windows ZIP and Linux `.deb` and attaches both to the GitHub release.
 
+## Daily statistics
+The Statistics tab lists dates found in `history.dat`, newest first. Selecting a date shows its completed stays, revenue attributed to that day's completed stays, average stay and vehicle-type counts. The current storage does not retain historical VIP subscription accruals, so those are shown only for today.
+
 ## Customer journey (the notes)
 1. **Sign in** (phone web app or the host form for phoneless visitors): instantaneous; the customer is queued or discarded
    (queue full, duplicate, or no place could ever serve him). A VIP without phone is a visitor.
