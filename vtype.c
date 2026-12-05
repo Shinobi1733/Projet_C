@@ -21,67 +21,78 @@ static const char *const ACTIVE_NAMES[VTYPE_ACTIVE_COUNT] = {
 };
 
 typedef struct {
-    int id;
     const char *name;
-    int left;
-    int right;
-} TypeNode;
+    int leaf_id;
+} TypeEntry;
 
-static const TypeNode TYPE_TREE[] = {
-    { -1, "Vehicle type", 1, 2 },
-    { -1, "2-wheeled", 3, 4 },
-    { -1, "4-wheeled", 5, 6 },
-    { -1, "cycles", 7, 8 },
-    { -1, "motorcycles", 9, 10 },
-    { -1, "light_cars", 11, 12 },
-    { -1, "heavy_cars (>4 seats)", 13, 14 },
-    { -1, "electric", 15, 16 },
-    { -1, "manual", 17, 18 },
-    { -1, "electric", 19, 20 },
-    { -1, "normal (fuel)", 21, 22 },
-    { -1, "e_cars", 23, 24 },
-    { -1, "fuel_cars", 25, 26 },
-    { -1, "e_heavy", 27, 28 },
-    { -1, "fuel_heavy", 29, 30 },
-    { 0, "E-bike", -1, -1 },
-    { 1, "E-scooter", -1, -1 },
-    { 2, "Normal bike", -1, -1 },
-    { 3, "Normal scooter", -1, -1 },
-    { 4, "E-moto", -1, -1 },
-    { 5, "E-moped", -1, -1 },
-    { 6, "Moto", -1, -1 },
-    { 7, "Moped", -1, -1 },
-    { -1, "hybrid", 31, 32 },
-    { -1, "pure electric", 33, 34 },
-    { 8, "compact", -1, -1 },
-    { 9, "SUV", -1, -1 },
-    { -1, "hybrid", 35, 36 },
-    { -1, "pure electric", 37, 38 },
-    { 18, ">=6 seats", -1, -1 },
-    { 19, "van (or mini van)", -1, -1 },
-    { 10, "compact", -1, -1 },
-    { 11, "SUV", -1, -1 },
-    { 12, "compact", -1, -1 },
-    { 13, "SUV", -1, -1 },
-    { 14, ">=6 seats", -1, -1 },
-    { 15, "van (or mini van)", -1, -1 },
-    { 16, ">=6 seats", -1, -1 },
-    { 17, "van (or mini van)", -1, -1 }
+/* BST values are indexes into this array; leaf_id is the stable app/storage type id. */
+static const TypeEntry TYPE_ENTRIES[] = {
+    { "E-bike", 0 },
+    { "electric", -1 },
+    { "E-scooter", 1 },
+    { "cycles", -1 },
+    { "Normal bike", 2 },
+    { "manual", -1 },
+    { "Normal scooter", 3 },
+    { "2-wheeled", -1 },
+    { "E-moto", 4 },
+    { "electric", -1 },
+    { "E-moped", 5 },
+    { "motorcycles", -1 },
+    { "Moto", 6 },
+    { "normal (fuel)", -1 },
+    { "Moped", 7 },
+    { "Vehicle type", -1 },
+    { "compact", 10 },
+    { "hybrid", -1 },
+    { "SUV", 11 },
+    { "e_cars", -1 },
+    { "compact", 12 },
+    { "pure electric", -1 },
+    { "SUV", 13 },
+    { "light_cars", -1 },
+    { "compact", 8 },
+    { "fuel_cars", -1 },
+    { "SUV", 9 },
+    { "4-wheeled", -1 },
+    { ">=6 seats", 14 },
+    { "hybrid", -1 },
+    { "van (or mini van)", 15 },
+    { "e_heavy", -1 },
+    { ">=6 seats", 16 },
+    { "pure electric", -1 },
+    { "van (or mini van)", 17 },
+    { "heavy_cars (>4 seats)", -1 },
+    { ">=6 seats", 18 },
+    { "fuel_heavy", -1 },
+    { "van (or mini van)", 19 }
+};
+
+#define TYPE_NODE_COUNT ((int)(sizeof TYPE_ENTRIES / sizeof TYPE_ENTRIES[0]))
+
+/* Preorder insertion reconstructs the taxonomy shape using the in-order array indexes above. */
+static const int TYPE_INSERT_ORDER[] = {
+    15, 7, 3, 1, 0, 2, 5, 4, 6, 11, 9, 8, 10, 13, 12, 14,
+    27, 23, 19, 17, 16, 18, 21, 20, 22, 25, 24, 26, 35, 31, 29, 28, 30, 33, 32, 34, 37, 36, 38
 };
 
 static bst_tree root = NULL;
 
-/* Keep the indexed BST for the C app's selectable type list and course exercises. */
-static void build(int lo, int hi) {
-    if (lo > hi) return;
-    int mid = (lo + hi) / 2;
-    root = bst_insert(root, mid);
-    build(lo, mid - 1);
-    build(mid + 1, hi);
+static void build(void) {
+    const size_t count = sizeof TYPE_INSERT_ORDER / sizeof TYPE_INSERT_ORDER[0];
+    for (size_t i = 0; i < count; i++) {
+        int index = TYPE_INSERT_ORDER[i];
+        root = bst_insert(root, index);
+        if (!root || !bst_find(root, index)) {
+            bst_free(root);
+            root = NULL;
+            return;
+        }
+    }
 }
 
 void vtype_init(void) {
-    if (root == NULL) build(VTYPE_ACTIVE_START, VTYPE_MAX - 1);
+    if (root == NULL) build();
 }
 void vtype_shutdown(void) { bst_free(root); root = NULL; }
 int vtype_count(void) { return VTYPE_ACTIVE_COUNT; }
@@ -92,7 +103,21 @@ const char *vtype_name(int id) {
 }
 bst_tree vtype_root(void) { vtype_init(); return root; }
 unsigned vtype_height(void) { return bst_height(vtype_root()); }
-void vtype_foreach(bst_visit_fn fn, void *user_data) { bst_foreach_infix(vtype_root(), fn, user_data); }
+
+typedef struct { bst_visit_fn fn; void *user_data; } LeafVisit;
+
+static void visit_leaf(int index, void *user_data) {
+    if (index < 0 || index >= TYPE_NODE_COUNT) return;
+    const TypeEntry *entry = &TYPE_ENTRIES[index];
+    LeafVisit *visit = user_data;
+    if (entry->leaf_id >= 0) visit->fn(entry->leaf_id, visit->user_data);
+}
+
+void vtype_foreach(bst_visit_fn fn, void *user_data) {
+    if (!fn) return;
+    LeafVisit visit = { fn, user_data };
+    bst_foreach_infix(vtype_root(), visit_leaf, &visit);
+}
 
 static bool append_text(char **buf, size_t *len, size_t *cap, const char *text) {
     size_t n = strlen(text);
@@ -114,26 +139,31 @@ static bool append_text(char **buf, size_t *len, size_t *cap, const char *text) 
     return true;
 }
 
-static bool json_node(int index, char **buf, size_t *len, size_t *cap) {
-    const TypeNode *node = &TYPE_TREE[index];
+static bool json_node(const bst_node *node, char **buf, size_t *len, size_t *cap) {
+    if (!node || node->val < 0 || node->val >= TYPE_NODE_COUNT) return false;
+    const TypeEntry *entry = &TYPE_ENTRIES[node->val];
     char tmp[160];
-    int n = snprintf(tmp, sizeof tmp, "{\"id\":%d,\"name\":\"%s\",\"children\":[",
-                     node->id, node->name);
+    int n = snprintf(tmp, sizeof tmp, "{\"id\":%d,\"name\":\"%s\",\"children\":",
+                     entry->leaf_id, entry->name);
     if (n < 0 || (size_t)n >= sizeof tmp || !append_text(buf, len, cap, tmp)) return false;
-    if (node->left >= 0) {
-        if (!json_node(node->left, buf, len, cap) ||
-            !append_text(buf, len, cap, ",") ||
-            !json_node(node->right, buf, len, cap)) return false;
-    }
-    return append_text(buf, len, cap, "]}");
+    bool has_left = node->left != NULL;
+    bool has_right = node->right != NULL;
+    if (!append_text(buf, len, cap, "[")) return false;
+    if (has_left && !json_node(node->left, buf, len, cap)) return false;
+    if (has_left && has_right && !append_text(buf, len, cap, ",")) return false;
+    if (has_right && !json_node(node->right, buf, len, cap)) return false;
+    if (!append_text(buf, len, cap, "]")) return false;
+    return append_text(buf, len, cap, "}");
 }
 
 char *vtype_json(void) {
+    vtype_init();
+    if (!root) return NULL;
     size_t len = 0, cap = 512;
     char *buf = malloc(cap);
     if (buf == NULL) return NULL;
     buf[0] = '\0';
-    if (!json_node(0, &buf, &len, &cap)) {
+    if (!json_node(root, &buf, &len, &cap)) {
         free(buf);
         return NULL;
     }

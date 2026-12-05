@@ -1,6 +1,6 @@
 # Smart Parking — gestion intelligente d’un parking
 
-**Version : 2.0.0**
+**Version : 2.5.0**
 
 Smart Parking est une application de gestion de parking réalisée en C. Elle comprend une application hôte de bureau (GTK 4) et une interface web destinée aux clients. L’hôte contient le moteur du parking et sert le site web sur le port **8880**.
 
