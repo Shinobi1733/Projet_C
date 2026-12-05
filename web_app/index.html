@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Parkside — Smart parking</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="#" aria-label="Parkside home">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span>parkside<span class="brand-period">.</span></span>
+    </a>
+    <div class="header-actions">
+      <span class="connection-badge" id="connection-status"><i></i> Connecting</span>
+      <span class="account-label" id="account-label"></span>
+      <button class="header-button" id="theme-button" type="button" aria-label="Switch color theme">Dark mode</button>
+      <button class="header-button" id="qr-button" type="button">Show QR code</button>
+    </div>
+  </header>
+
+  <main class="setup-view" id="setup-view">
+    <section class="setup-intro">
+      <p class="eyebrow">CUSTOMER PARKING</p>
+      <h1 id="setup-heading">Create your parking profile<span>.</span></h1>
+      <p>Register your vehicle to join the live parking queue, choose a space, and track your stay.</p>
+    </section>
+
+    <form class="setup-card" id="setup-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="user-id">User ID <span>*</span></label>
+          <input id="user-id" name="userId" type="text" maxlength="15" autocomplete="username" placeholder="For example, U-1024" required>
+        </div>
+        <div class="field">
+          <label for="plate">Vehicle plate <span>*</span></label>
+          <input id="plate" name="plate" type="text" maxlength="15" autocomplete="off" placeholder="For example, 123TN4567" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Vehicle type <span>*</span></label>
+        <div class="tree-picker" id="vehicle-tree">
+          <strong id="tree-name">Loading vehicle types…</strong>
+          <div class="tree-actions">
+            <button class="secondary-button" id="tree-back" type="button" disabled>← Back</button>
+            <button class="secondary-button" id="tree-left" type="button" disabled>← Earlier type</button>
+            <button class="primary-button" id="tree-select" type="button" disabled>Select this type</button>
+            <button class="secondary-button" id="tree-right" type="button" disabled>Later type →</button>
+          </div>
+          <span class="field-help" id="selected-type">Choose a type from the project vehicle tree.</span>
+        </div>
+      </div>
+
+      <div class="preference-grid">
+        <label class="check-option">
+          <input id="accessibility" type="checkbox">
+          <span><strong>Accessibility space</strong><small>I need an accessibility space.</small></span>
+        </label>
+        <label class="check-option">
+          <input id="terms" type="checkbox">
+          <span><strong>Accept the terms</strong><small>Allow a standard space if no matching accessible space is free.</small></span>
+        </label>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Payment method</span>
+        <div class="payment-options">
+          <label><input type="radio" name="payment" value="cash" checked> Cash at exit</label>
+          <label><input type="radio" name="payment" value="card"> Card reference</label>
+        </div>
+      </div>
+      <div class="field" id="card-field" hidden>
+        <label for="card-reference">Card reference <span>*</span></label>
+        <input id="card-reference" name="cardReference" type="text" maxlength="23" autocomplete="off" placeholder="Reference only — never enter a card number">
+        <small class="field-help">No payment is processed by this demo.</small>
+      </div>
+
+      <label class="check-option vip-option">
+        <input id="vip" type="checkbox">
+        <span><strong>Enable VIP demo membership</strong><small>VIP customers can reserve a space. This demo does not take payment.</small></span>
+      </label>
+      <p class="form-error" id="setup-error" role="alert"></p>
+      <div class="setup-actions">
+        <button class="primary-button" type="submit">Continue to the parking map <span aria-hidden="true">→</span></button>
+        <p>Profile details are stored in this browser. The live parking state is managed by the host app.</p>
+      </div>
+    </form>
+  </main>
+
+  <main class="parking-view" id="parking-view" hidden>
+    <section class="session-bar" aria-live="polite">
+      <div class="session-copy">
+        <p class="eyebrow">LIVE PARKING SESSION</p>
+        <div class="session-summary" id="session-summary"></div>
+        <p class="session-message" id="session-message"></p>
+      </div>
+      <div class="session-actions" id="session-actions"></div>
+      <div class="lot-stats">
+        <span><strong id="free-count">—</strong><small>free</small></span>
+        <span><strong id="queue-count">—</strong><small>waiting</small></span>
+      </div>
+    </section>
+
+    <section class="map-card" aria-labelledby="map-title">
+      <div class="map-heading">
+        <div>
+          <p class="eyebrow">PARKING MAP</p>
+          <h1 id="map-title">Choose a place<span>.</span></h1>
+        </div>
+        <div class="map-tools">
+          <span class="refresh-indicator" id="refresh-indicator"><i></i> Live updates</span>
+          <button class="header-button" id="refresh-button" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="map-legend" aria-label="Parking space legend">
+        <span><i class="legend-swatch free"></i> Free</span>
+        <span><i class="legend-swatch vip"></i> VIP</span>
+        <span><i class="legend-swatch accessible"></i> Accessibility</span>
+        <span><i class="legend-swatch occupied"></i> Occupied</span>
+        <span><i class="legend-swatch yours"></i> Your vehicle</span>
+      </div>
+      <div class="parking-map" id="parking-map" aria-live="polite">
+        <p class="map-placeholder">Loading the parking layout…</p>
+      </div>
+      <p class="map-footnote" id="map-footnote">The host app confirms each choice. If another customer takes a spot first, the map will update automatically.</p>
+    </section>
+    <p class="screen-error" id="screen-error" role="alert" hidden></p>
+  </main>
+
+  <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-title">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">SHARE THE PARKING APP</p><h2 id="qr-title">Scan to join</h2></div>
+      <button class="dialog-close" id="close-qr" type="button" aria-label="Close QR code">×</button>
+    </div>
+    <div class="qr-image" id="qr-image"></div>
+    <p class="qr-url" id="qr-url"></p>
+    <p class="qr-note" id="qr-note">Connect to the same Wi-Fi network before opening the link.</p>
+    <button class="secondary-button copy-button" id="copy-url" type="button">Copy link</button>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
