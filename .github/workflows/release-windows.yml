@@ -28,6 +28,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-vulkan-loader
             zip
 
       - name: Build Project
@@ -44,11 +45,22 @@ jobs:
           cp build/Projet_C.exe dist/
           cp parking_ui.ui dist/
 
-          # Copy required GTK4 DLLs
+          objdump -p dist/Projet_C.exe | grep -q 'Windows GUI'
           cd dist
-          for dll in $(ldd Projet_C.exe | grep '/ucrt64/bin/' | awk '{print $3}'); do
-            cp "$dll" . || true
+          ldd Projet_C.exe | tee dependencies.txt
+          if grep -qi 'not found' dependencies.txt; then
+            echo "Unresolved DLL dependency in Projet_C.exe"
+            exit 1
+          fi
+          for dll in $(awk '/\/ucrt64\/bin\// {print $3}' dependencies.txt); do
+            if [ ! -f "$dll" ]; then
+              echo "Missing runtime DLL: $dll"
+              exit 1
+            fi
+            cp -n "$dll" .
           done
+          cp "$MINGW_PREFIX/bin/vulkan-1.dll" .
+          rm dependencies.txt
 
           zip -r ../SmartParking-Windows-x64.zip .
 

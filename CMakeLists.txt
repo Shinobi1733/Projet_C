@@ -39,7 +39,7 @@ add_custom_command(
         DEPENDS web/parking.gresource.xml web/index.html web/styles.css web/app.js
         VERBATIM)
 
-add_executable(Projet_C main.c ui.c ui.h web.c web.h ${RES_C})
+add_executable(Projet_C WIN32 main.c ui.c ui.h web.c web.h ${RES_C})
 target_link_libraries(Projet_C PRIVATE parking_core PkgConfig::GTK4)
 target_compile_definitions(Projet_C PRIVATE
         PARKING_UI_FILE="${CMAKE_CURRENT_BINARY_DIR}/parking_ui.ui")
