@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Projet_C C)
+project(Projet_C VERSION 1.0.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -43,6 +43,18 @@ add_executable(Projet_C main.c ui.c ui.h web.c web.h ${RES_C})
 target_link_libraries(Projet_C PRIVATE parking_core PkgConfig::GTK4)
 target_compile_definitions(Projet_C PRIVATE
         PARKING_UI_FILE="${CMAKE_CURRENT_BINARY_DIR}/parking_ui.ui")
+
+install(TARGETS Projet_C RUNTIME DESTINATION bin)
+install(FILES parking_ui.ui DESTINATION bin)
+install(FILES smart-parking.desktop DESTINATION share/applications)
+
+set(CPACK_PACKAGE_NAME "smart-parking")
+set(CPACK_PACKAGE_VENDOR "Shinobi1733")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Smart Parking management application")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Shinobi1733")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+include(CPack)
 
 # ---- Unit tests (no GTK needed): cmake --build . --target park_test && ctest ----
 enable_testing()
