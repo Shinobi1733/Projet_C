@@ -17,7 +17,7 @@ int vtype_count(void);                       /* selectable types in the project 
 const char *vtype_name(int id);              /* includes legacy names for stored history */
 bst_tree vtype_root(void);
 unsigned vtype_height(void);
-void vtype_foreach(bst_visit_fn fn, void *user_data);
+void vtype_foreach(bst_visit_fn fn, void *user_data); /* active leaf ids in taxonomy order */
 /* Hierarchical vehicle taxonomy as JSON; caller frees. */
 char *vtype_json(void);
 

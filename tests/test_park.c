@@ -65,13 +65,18 @@ int main(void) {
 
     /* ---------------------------------------------------------- vehicle taxonomy + indexed BST */
     vtype_init();
-    CHECK(vtype_count() == VTYPE_ACTIVE_COUNT && vtype_height() == 5 && vtype_root()->val == 9);
+    CHECK(vtype_count() == VTYPE_ACTIVE_COUNT && vtype_height() == 6 &&
+          vtype_root()->val == 15 && bst_size(vtype_root()) == 39);
     CHECK(!strcmp(vtype_name(0), "E-bike") && !strcmp(vtype_name(19), "Van / mini van (fuel)") &&
           !strcmp(vtype_name(VTYPE_LEGACY_START + 7), "Minivan") && !strcmp(vtype_name(99), "Unknown"));
-    CHECK(bst_find(vtype_root(), 0) && bst_find(vtype_root(), 19) && !bst_find(vtype_root(), 20));
+    CHECK(bst_find(vtype_root(), 0) && bst_find(vtype_root(), 38) && !bst_find(vtype_root(), 39));
     char *types_json = vtype_json();
     CHECK(types_json && strstr(types_json, "\"name\":\"2-wheeled\"") &&
           strstr(types_json, "\"name\":\"heavy_cars (>4 seats)\""));
+    CHECK(types_json && strstr(types_json, "\"name\":\"cycles\",\"children\":[{\"id\":-1,\"name\":\"electric\"") &&
+          strstr(types_json, "\"name\":\"e_cars\",\"children\":[{\"id\":-1,\"name\":\"hybrid\""));
+    CHECK(types_json && strstr(types_json, "\"name\":\"fuel_cars\",\"children\":[{\"id\":8,\"name\":\"compact\",\"children\":[]},{\"id\":9,\"name\":\"SUV\",\"children\":[]}]") &&
+          strstr(types_json, "\"name\":\"fuel_heavy\",\"children\":[{\"id\":18,\"name\":\">=6 seats\",\"children\":[]},{\"id\":19,\"name\":\"van (or mini van)\",\"children\":[]}]"));
     for (int id = VTYPE_ACTIVE_START; id < VTYPE_MAX; id++) {
         char leaf[64];
         snprintf(leaf, sizeof leaf, "\"id\":%d,\"name\":", id);
