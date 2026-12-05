@@ -6,6 +6,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+static bool replace_file(const char *source, const char *destination) {
+#ifdef _WIN32
+    wchar_t source_w[600];
+    wchar_t destination_w[600];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source, -1,
+                             source_w, (int)(sizeof source_w / sizeof source_w[0])) ||
+        !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, destination, -1,
+                             destination_w, (int)(sizeof destination_w / sizeof destination_w[0])))
+        return false;
+    return MoveFileExW(source_w, destination_w,
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(source, destination) == 0;
+#endif
+}
+
 bool storage_save_config(const char *path, const ParkConfig *cfg) {
     FILE *f = fopen(path, "wt");
     if (f == NULL) return false;
@@ -134,7 +155,7 @@ static bool migrate_history(const char *path, int version) {
     if (ferror(src)) ok = false;
     if (fclose(src) != 0) ok = false;
     if (fclose(dst) != 0) ok = false;
-    if (ok && rename(tmp, path) == 0) return true;
+    if (ok && replace_file(tmp, path)) return true;
     remove(tmp);
     return false;
 }
@@ -184,7 +205,7 @@ bool storage_save_subscriptions(const char *path, const ParkingManager *pm) {
         }
     }
     if (fclose(f) != 0) ok = false;
-    if (ok && rename(tmp, path) == 0) return true;
+    if (ok && replace_file(tmp, path)) return true;
     remove(tmp);
     return false;
 }

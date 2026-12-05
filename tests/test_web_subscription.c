@@ -18,6 +18,7 @@ int main(void) {
         return 1;
     }
     g_close(fd, NULL);
+    g_unlink(subscriptions_path);
 
     ParkConfig config;
     park_config_default(&config);
@@ -59,13 +60,30 @@ int main(void) {
         g_printerr("VIP subscription should accept card payment with a reference.\n");
         goto done;
     }
+
+    g_string_truncate(response, 0);
+    api_cancel_subscription(pm, params, response);
+    if (!strstr(response->str, "\"code\":\"cancelled\"") ||
+        park_vip_is_active(pm, "cash-customer")) {
+        g_printerr("VIP cancellation should persist after a subscription file already exists.\n");
+        goto done;
+    }
+
+    ParkingManager *reloaded = park_new(&config);
+    if (!reloaded || storage_load_subscriptions(subscriptions_path, reloaded) != 0 ||
+        park_vip_is_active(reloaded, "cash-customer")) {
+        g_printerr("Cancelled VIP subscriptions should remain cancelled after reload.\n");
+        if (reloaded) park_free(reloaded);
+        goto done;
+    }
+    park_free(reloaded);
     result = 0;
 
 done:
     if (pm) park_free(pm);
     g_hash_table_unref(params);
     g_string_free(response, TRUE);
-    remove(subscriptions_path);
+    g_unlink(subscriptions_path);
     g_free(subscriptions_path);
     return result;
 }

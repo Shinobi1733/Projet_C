@@ -37,6 +37,7 @@ jobs:
           mkdir -p build && cd build
           cmake .. -G "Ninja" -DCMAKE_BUILD_TYPE=Release
           cmake --build .
+          ./web_subscription_test.exe
 
       - name: Package Release ZIP
         shell: msys2 {0}
