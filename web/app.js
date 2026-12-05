@@ -305,11 +305,11 @@ function formatPlate(type, parts) {
   switch (type) {
     case "standard":
       plate = `${parts.series || ""}تونس${parts.registration || ""}`;
-      display = `${parts.series || "XXX"} تونس ${parts.registration || "XXXX"}`;
+      display = `\u2066${parts.series || "XXX"}\u2069 \u2067تونس\u2069 \u2066${parts.registration || "XXXX"}\u2069`;
       break;
     case "rental":
       plate = `${parts.series || ""}تونس${parts.registration || ""}`;
-      display = `${parts.series || "XXX"} تونس ${parts.registration || "XXXX"}`;
+      display = `\u2066${parts.series || "XXX"}\u2069 \u2067تونس\u2069 \u2066${parts.registration || "XXXX"}\u2069`;
       break;
     case "government":
       plate = `${parts.ministry || ""}-${parts.registration || ""}`;

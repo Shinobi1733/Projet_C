@@ -25,9 +25,15 @@ typedef struct App {
     char hist_path[512];
     char subscriptions_path[512];
     GPtrArray *cells;                 /* one GtkButton per parking space */
+    GPtrArray *recent_profiles;       /* SessionRec* in the same order as dropdown_recent_customer */
+    GPtrArray *active_plates;         /* plate strings in the same order as dropdown_active_vehicles */
     GArray *stats_days;               /* time_t values for days represented in history storage */
     time_t selected_stats_day;
+    ParkingManager *recent_history_manager;
+    unsigned recent_history_count;
     bool updating_stats_days;
+    bool updating_recent_customers;
+    bool updating_active_vehicles;
     guint timer;
     bool web_ok;
 } App;
@@ -321,6 +327,109 @@ static void queue_row(void *data, void *user) {
     g_free(s);
 }
 
+static void refresh_recent_customers(App *app) {
+    GtkStringList *model = gtk_string_list_new(NULL);
+    gtk_string_list_append(model, "Select a recent customer...");
+    g_ptr_array_set_size(app->recent_profiles, 0);
+
+    GHashTable *seen = g_hash_table_new(g_str_hash, g_str_equal);
+    unsigned history_count = list_size(app->pm->history);
+    for (unsigned i = history_count; i > 0 && app->recent_profiles->len < 10; i--) {
+        SessionRec *rec = list_get(app->pm->history, i - 1);
+        if (!rec || !rec->user_id[0] || !rec->matricule[0] ||
+            g_hash_table_contains(seen, rec->user_id)) continue;
+        g_hash_table_add(seen, rec->user_id);
+        char *label = g_strdup_printf("%s  |  %s", rec->user_id, rec->matricule);
+        gtk_string_list_append(model, label);
+        g_free(label);
+        g_ptr_array_add(app->recent_profiles, rec);
+    }
+    g_hash_table_unref(seen);
+
+    app->updating_recent_customers = true;
+    gtk_drop_down_set_model(GTK_DROP_DOWN(W("dropdown_recent_customer")), G_LIST_MODEL(model));
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(W("dropdown_recent_customer")), 0);
+    app->updating_recent_customers = false;
+    g_object_unref(model);
+    app->recent_history_manager = app->pm;
+    app->recent_history_count = history_count;
+}
+
+static void on_recent_customer_changed(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)object;
+    (void)spec;
+    App *app = data;
+    if (app->updating_recent_customers) return;
+    guint selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_recent_customer")));
+    if (selected == 0 || selected == GTK_INVALID_LIST_POSITION ||
+        selected - 1 >= app->recent_profiles->len) return;
+
+    const SessionRec *rec = g_ptr_array_index(app->recent_profiles, selected - 1);
+    gtk_editable_set_text(GTK_EDITABLE(W("entry_user_id")), rec->user_id);
+    gtk_editable_set_text(GTK_EDITABLE(W("entry_entry_plate")), rec->matricule);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(W("dropdown_utype")),
+                               park_vip_is_active(app->pm, rec->user_id) ? 1 : 0);
+    if (rec->vehicule_type >= VTYPE_ACTIVE_START &&
+        rec->vehicule_type < VTYPE_ACTIVE_START + VTYPE_ACTIVE_COUNT)
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(W("dropdown_vtype")),
+                                   (guint)(rec->vehicule_type - VTYPE_ACTIVE_START));
+}
+
+typedef struct {
+    App *app;
+    GtkStringList *model;
+    const char *selected_plate;
+    guint selected_index;
+} ActiveVehicleCtx;
+
+static void active_vehicle_row(vehicule *v, void *user) {
+    ActiveVehicleCtx *ctx = user;
+    char detail[64] = "";
+    int queue_position = park_queue_position(ctx->app->pm, v);
+    if (queue_position > 0) {
+        snprintf(detail, sizeof detail, " | queue #%d", queue_position);
+    } else if (v->chosen_space) {
+        char space_id[SPACE_ID_LEN];
+        vehicle_space_id(ctx->app, v, space_id);
+        snprintf(detail, sizeof detail, " | space %s", space_id);
+    }
+    char *label = g_strdup_printf("%s  |  %s  |  %s%s", v->matricule, v->user_id,
+                                  state_name(v->state), detail);
+    gtk_string_list_append(ctx->model, label);
+    g_free(label);
+    g_ptr_array_add(ctx->app->active_plates, g_strdup(v->matricule));
+    if (ctx->selected_plate && !strcmp(v->matricule, ctx->selected_plate))
+        ctx->selected_index = ctx->app->active_plates->len;
+}
+
+static void refresh_active_vehicles(App *app) {
+    char selected_plate[PLATE_LEN];
+    snprintf(selected_plate, sizeof selected_plate, "%s", TXT("entry_exit_plate"));
+    GtkStringList *model = gtk_string_list_new(NULL);
+    gtk_string_list_append(model, "Select a car already in the system...");
+    g_ptr_array_set_size(app->active_plates, 0);
+    ActiveVehicleCtx ctx = { app, model, selected_plate, 0 };
+    park_foreach_vehicle(app->pm, active_vehicle_row, &ctx);
+
+    app->updating_active_vehicles = true;
+    gtk_drop_down_set_model(GTK_DROP_DOWN(W("dropdown_active_vehicles")), G_LIST_MODEL(model));
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(W("dropdown_active_vehicles")), ctx.selected_index);
+    app->updating_active_vehicles = false;
+    g_object_unref(model);
+}
+
+static void on_active_vehicle_changed(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)object;
+    (void)spec;
+    App *app = data;
+    if (app->updating_active_vehicles) return;
+    guint selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_active_vehicles")));
+    if (selected == 0 || selected == GTK_INVALID_LIST_POSITION ||
+        selected - 1 >= app->active_plates->len) return;
+    gtk_editable_set_text(GTK_EDITABLE(W("entry_exit_plate")),
+                          g_ptr_array_index(app->active_plates, selected - 1));
+}
+
 static void reservation_row(void *data, void *user) {
     const vehicule *v = data;
     ListCtx *c = user;
@@ -497,6 +606,10 @@ static void refresh(App *app) {
                                              "Call 199 to inform the administration of this non-compliance.");
 
     for (guint i = 0; i < app->cells->len; i++) update_cell(app, g_ptr_array_index(app->cells, i));
+
+    if (app->recent_history_manager != pm || app->recent_history_count != list_size(pm->history))
+        refresh_recent_customers(app);
+    refresh_active_vehicles(app);
 
     ListCtx ctx = { app, W("list_vip_queue"), 0 };
     clear_list(ctx.lb);
@@ -803,6 +916,8 @@ static void on_window_destroy(GtkWidget *w, gpointer data) {
     web_stop();
     park_free(app->pm);
     g_ptr_array_free(app->cells, TRUE);
+    g_ptr_array_free(app->recent_profiles, TRUE);
+    g_ptr_array_free(app->active_plates, TRUE);
     g_array_unref(app->stats_days);
     g_object_unref(app->builder);
     g_free(app);
@@ -815,6 +930,8 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
     App *app = g_new0(App, 1);
     app->app = gapp;
     app->cells = g_ptr_array_new();
+    app->recent_profiles = g_ptr_array_new();
+    app->active_plates = g_ptr_array_new_with_free_func(g_free);
 
     /* 1. UI definition */
     char *ui_path = find_ui_file();
@@ -826,6 +943,8 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
         g_free(ui_path);
         g_object_unref(app->builder);
         g_ptr_array_free(app->cells, TRUE);
+        g_ptr_array_free(app->recent_profiles, TRUE);
+        g_ptr_array_free(app->active_plates, TRUE);
         g_free(app);
         g_application_quit(G_APPLICATION(gapp));
         return;
@@ -878,6 +997,10 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
     CONNECT("btn_apply_pricing", "clicked", on_apply_pricing);
     CONNECT("btn_apply_layout", "clicked", on_apply_layout);
     CONNECT("entry_exit_plate", "changed", on_exit_plate_changed);
+    g_signal_connect(W("dropdown_recent_customer"), "notify::selected",
+                     G_CALLBACK(on_recent_customer_changed), app);
+    g_signal_connect(W("dropdown_active_vehicles"), "notify::selected",
+                     G_CALLBACK(on_active_vehicle_changed), app);
     g_signal_connect(W("dropdown_stats_date"), "notify::selected", G_CALLBACK(on_stats_day_changed), app);
     g_signal_connect(app->window, "destroy", G_CALLBACK(on_window_destroy), app);
 
