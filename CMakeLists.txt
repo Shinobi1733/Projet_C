@@ -24,7 +24,7 @@ pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
 
 configure_file(parking_ui.ui parking_ui.ui COPYONLY)
 
-# The customer web page (web/index.html) is embedded in the executable as a GResource.
+# The customer web page assets are embedded in the executable as GResources.
 pkg_get_variable(GLIB_COMPILE_RESOURCES gio-2.0 glib_compile_resources)
 if(NOT GLIB_COMPILE_RESOURCES)
     find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
@@ -36,7 +36,7 @@ add_custom_command(
                 --target=${RES_C}
                 --sourcedir=${CMAKE_CURRENT_SOURCE_DIR}/web
                 --generate-source ${CMAKE_CURRENT_SOURCE_DIR}/web/parking.gresource.xml
-        DEPENDS web/parking.gresource.xml web/index.html
+        DEPENDS web/parking.gresource.xml web/index.html web/styles.css web/app.js
         VERBATIM)
 
 add_executable(Projet_C main.c ui.c ui.h web.c web.h ${RES_C})

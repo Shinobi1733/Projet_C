@@ -58,25 +58,33 @@ bool storage_load_config(const char *path, ParkConfig *cfg) {
     return true;
 }
 
-/* history.dat = 8-byte magic header + fixed-size SessionRec records.
- * A file without the current header (older version, corrupted) is moved aside to "history.dat.old". */
-static const char HIST_MAGIC[8] = { 'S', 'P', 'H', 'I', 'S', 'T', '0', '2' };
+/* history.dat = 8-byte magic header + fixed-size SessionRec records. */
+static const char HIST_MAGIC[8] = { 'S', 'P', 'H', 'I', 'S', 'T', '0', '3' };
+static const char HIST_MAGIC_V2[8] = { 'S', 'P', 'H', 'I', 'S', 'T', '0', '2' };
 #define MAX_TIME 4102444800LL      /* year 2100 */
 
-static bool rec_valid(SessionRec *r) {
+static bool rec_valid(SessionRec *r, bool legacy_format) {
     r->user_id[ID_LEN - 1] = r->matricule[PLATE_LEN - 1] = r->space_id[SPACE_ID_LEN - 1] = '\0';
+    int max_type = legacy_format ? VTYPE_LEGACY_COUNT : VTYPE_TOTAL;
     return r->in > 0 && r->out >= r->in && r->out < MAX_TIME && isfinite(r->amount) && r->amount >= 0 && r->amount < 1e7 &&
            isfinite(r->paid_before) && r->paid_before >= 0 && isfinite(r->fines) && r->fines >= 0 &&
-           r->vehicule_type >= 0 && r->vehicule_type < VTYPE_MAX && (r->user_type == 0 || r->user_type == 1) &&
+           r->vehicule_type >= 0 && r->vehicule_type < max_type && (r->user_type == 0 || r->user_type == 1) &&
            (r->user_state == 0 || r->user_state == 1) && r->flags >= 0 && r->flags < 8;
 }
 
-/* returns an open file positioned after the header, or NULL (file missing / wrong version) */
-static FILE *open_history_read(const char *path) {
+/* Returns an open file positioned after its header and identifies old vehicle IDs. */
+static FILE *open_history_read(const char *path, bool *legacy_format) {
+    *legacy_format = false;
     FILE *f = fopen(path, "rb");
     if (f == NULL) return NULL;
     char magic[8];
-    if (fread(magic, sizeof magic, 1, f) == 1 && memcmp(magic, HIST_MAGIC, sizeof magic) == 0) return f;
+    if (fread(magic, sizeof magic, 1, f) == 1) {
+        if (memcmp(magic, HIST_MAGIC, sizeof magic) == 0) return f;
+        if (memcmp(magic, HIST_MAGIC_V2, sizeof magic) == 0) {
+            *legacy_format = true;
+            return f;
+        }
+    }
     fclose(f);
     char old[600];
     snprintf(old, sizeof old, "%s.old", path);
@@ -85,9 +93,38 @@ static FILE *open_history_read(const char *path) {
     return NULL;
 }
 
+static bool migrate_legacy_history(const char *path) {
+    char tmp[600];
+    if (snprintf(tmp, sizeof tmp, "%s.v3tmp", path) >= (int)sizeof tmp) return false;
+    FILE *src = fopen(path, "rb");
+    if (src == NULL) return false;
+    char magic[8];
+    if (fread(magic, sizeof magic, 1, src) != 1 || memcmp(magic, HIST_MAGIC_V2, sizeof magic) != 0) {
+        fclose(src);
+        return false;
+    }
+    FILE *dst = fopen(tmp, "wb");
+    if (dst == NULL) { fclose(src); return false; }
+    bool ok = fwrite(HIST_MAGIC, sizeof HIST_MAGIC, 1, dst) == 1;
+    SessionRec rec;
+    while (ok && fread(&rec, sizeof rec, 1, src) == 1) {
+        if (!rec_valid(&rec, true)) continue;
+        rec.vehicule_type += VTYPE_LEGACY_START;
+        ok = fwrite(&rec, sizeof rec, 1, dst) == 1;
+    }
+    if (ferror(src)) ok = false;
+    if (fclose(src) != 0) ok = false;
+    if (fclose(dst) != 0) ok = false;
+    if (ok && rename(tmp, path) == 0) return true;
+    remove(tmp);
+    return false;
+}
+
 bool storage_append_history(const char *path, const SessionRec *rec) {
-    FILE *probe = open_history_read(path);               /* also moves an incompatible file aside */
+    bool legacy_format = false;
+    FILE *probe = open_history_read(path, &legacy_format);
     if (probe) fclose(probe);
+    if (legacy_format && !migrate_legacy_history(path)) return false;
     FILE *f = fopen(path, "ab");
     if (f == NULL) return false;
     bool ok = true;
@@ -97,12 +134,17 @@ bool storage_append_history(const char *path, const SessionRec *rec) {
 }
 
 int storage_load_history(const char *path, ParkingManager *pm) {
-    FILE *f = open_history_read(path);
+    bool legacy_format = false;
+    FILE *f = open_history_read(path, &legacy_format);
     if (f == NULL) return 0;
     SessionRec rec;
     int n = 0;
     while (fread(&rec, sizeof rec, 1, f) == 1)
-        if (rec_valid(&rec)) { park_history_add(pm, &rec); n++; }
+        if (rec_valid(&rec, legacy_format)) {
+            if (legacy_format) rec.vehicule_type += VTYPE_LEGACY_START;
+            park_history_add(pm, &rec);
+            n++;
+        }
     fclose(f);
     return n;
 }

@@ -18,6 +18,7 @@
 #include "list.h"
 #include "stack.h"
 #include "tree.h"
+#include "vtype.h"
 
 #define ID_LEN        16
 #define PLATE_LEN     16
@@ -156,7 +157,7 @@ typedef struct ParkStats {
     double revenue_total, revenue_today, avg_stay_min;
     double rollover_total;             /* card charges taken at daily rollovers */
     int fined_sessions;
-    int by_type[16];                  /* stays per vehicle type id */
+    int by_type[VTYPE_TOTAL];          /* stays per current or legacy vehicle type id */
 } ParkStats;
 
 /* --------------------------------------------------------- the manager */

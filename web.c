@@ -178,6 +178,22 @@ static void send_response(GSocketConnection *conn, int status, const char *ctype
     g_free(head);
 }
 
+static void send_resource(GSocketConnection *conn, const char *path, const char *ctype) {
+    GError *error = NULL;
+    GBytes *resource = g_resources_lookup_data(path, G_RESOURCE_LOOKUP_FLAGS_NONE, &error);
+    if (resource) {
+        gsize n;
+        const char *data = g_bytes_get_data(resource, &n);
+        send_response(conn, 200, ctype, data, n);
+        g_bytes_unref(resource);
+    } else {
+        g_warning("Could not load embedded web resource %s: %s", path,
+                  error ? error->message : "unknown error");
+        send_response(conn, 404, "text/plain", "Missing resource", 16);
+        if (error) g_error_free(error);
+    }
+}
+
 static void handle_request(GSocketConnection *conn, const char *request) {
     char method[8] = "", target[512] = "";
     if (sscanf(request, "%7s %511s", method, target) != 2 || strcmp(method, "GET") != 0) {
@@ -190,13 +206,11 @@ static void handle_request(GSocketConnection *conn, const char *request) {
     ParkingManager *pm = get_pm_fn ? get_pm_fn(get_pm_data) : NULL;
 
     if (!strcmp(target, "/") || !strcmp(target, "/index.html")) {
-        GBytes *page = g_resources_lookup_data("/parking/index.html", G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
-        if (page) {
-            gsize n;
-            const char *data = g_bytes_get_data(page, &n);
-            send_response(conn, 200, "text/html; charset=utf-8", data, n);
-            g_bytes_unref(page);
-        } else send_response(conn, 404, "text/plain", "Missing page", 12);
+        send_resource(conn, "/parking/index.html", "text/html; charset=utf-8");
+    } else if (!strcmp(target, "/styles.css")) {
+        send_resource(conn, "/parking/styles.css", "text/css; charset=utf-8");
+    } else if (!strcmp(target, "/app.js")) {
+        send_resource(conn, "/parking/app.js", "application/javascript; charset=utf-8");
     } else if (pm && g_str_has_prefix(target, "/api/")) {
         const char *ep = target + 5;
         GString *out = g_string_new(NULL);

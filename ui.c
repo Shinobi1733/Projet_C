@@ -277,18 +277,26 @@ static void rebuild_grids(App *app) {
         gtk_grid_set_column_spacing(GTK_GRID(grid), 4);
         gtk_widget_set_margin_top(grid, 10);
         gtk_widget_set_margin_start(grid, 10);
-        gtk_widget_set_halign(grid, GTK_ALIGN_START);
-        gtk_widget_set_valign(grid, GTK_ALIGN_START);
+        gtk_widget_set_hexpand(grid, TRUE);
+        gtk_widget_set_vexpand(grid, TRUE);
+        gtk_widget_set_halign(grid, GTK_ALIGN_FILL);
+        gtk_widget_set_valign(grid, GTK_ALIGN_FILL);
+        gtk_grid_set_column_homogeneous(GTK_GRID(grid), TRUE);
+        gtk_grid_set_row_homogeneous(GTK_GRID(grid), TRUE);
         for (int r = 0; r < blk->block_lines; r++)
             for (int c = 0; c < blk->block_cols; c++) {
                 GtkWidget *btn = gtk_button_new_with_label("");
                 gtk_widget_add_css_class(btn, "cell");
+                gtk_widget_set_hexpand(btn, TRUE);
+                gtk_widget_set_vexpand(btn, TRUE);
                 g_object_set_data(G_OBJECT(btn), "space", &blk->espace[r][c]);
                 g_signal_connect(btn, "clicked", G_CALLBACK(on_cell_clicked), app);
                 gtk_grid_attach(GTK_GRID(grid), btn, c, r, 1, 1);
                 g_ptr_array_add(app->cells, btn);
             }
         GtkWidget *sw = gtk_scrolled_window_new();
+        gtk_widget_set_hexpand(sw, TRUE);
+        gtk_widget_set_vexpand(sw, TRUE);
         gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), grid);
         char *title = g_strdup_printf("Block %c (%dx%d)", blk->block_letter, blk->block_lines, blk->block_cols);
         gtk_notebook_append_page(nb, sw, gtk_label_new(title));
@@ -403,7 +411,7 @@ static void refresh(App *app) {
     g_string_append_printf(t, "Pricing: offset %.3f TND + max(h, h x duration) with h = %.3f TND / hour. Security fee %.3f TND, tolerance %d min.\n\n",
                            pm->offset, pm->hour_price, pm->security_fee, pm->wrong_tolerance_min);
     g_string_append(t, "Stays by vehicle type:\n");
-    for (int i = 0; i < VTYPE_MAX; i++)
+    for (int i = 0; i < VTYPE_TOTAL; i++)
         if (st.by_type[i] > 0) g_string_append_printf(t, "   %-16s %d\n", vtype_name(i), st.by_type[i]);
     gtk_label_set_text(GTK_LABEL(W("lbl_stats")), t->str);
     g_string_free(t, TRUE);
@@ -415,7 +423,7 @@ static bool read_info(App *app, VehicleInfo *i) {
     snprintf(i->user_id, sizeof i->user_id, "%s", TXT("entry_user_id"));
     snprintf(i->matricule, sizeof i->matricule, "%s", TXT("entry_entry_plate"));
     guint vt = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_vtype")));
-    i->vehicule_type = vt < VTYPE_MAX ? (int)vt : -1;           /* dropdown index == leaf id (alphabetical) */
+    i->vehicule_type = vt < VTYPE_ACTIVE_COUNT ? (int)vt + VTYPE_ACTIVE_START : -1;
     i->user_type = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_utype"))) == 1 ? USER_VIP : USER_NORMAL;
     i->user_state = gtk_check_button_get_active(GTK_CHECK_BUTTON(W("chk_access"))) ? USER_ACCESSIBILITY : USER_STANDARD;
     i->has_phone = gtk_check_button_get_active(GTK_CHECK_BUTTON(W("chk_phone")));
@@ -733,10 +741,10 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
     park_set_history_file(app->pm, app->hist_path);
     storage_load_history(app->hist_path, app->pm);
 
-    /* 4. vehicle-type dropdown: the BST of type indices, read in order (infix = alphabetical = id order) */
-    const char *names[VTYPE_MAX + 1];
-    for (int i = 0; i < VTYPE_MAX; i++) names[i] = vtype_name(i);
-    names[VTYPE_MAX] = NULL;
+    /* 4. vehicle-type dropdown: only leaf types from the current hierarchy */
+    const char *names[VTYPE_ACTIVE_COUNT + 1];
+    for (int i = 0; i < VTYPE_ACTIVE_COUNT; i++) names[i] = vtype_name(VTYPE_ACTIVE_START + i);
+    names[VTYPE_ACTIVE_COUNT] = NULL;
     GtkStringList *model = gtk_string_list_new(names);
     gtk_drop_down_set_model(GTK_DROP_DOWN(W("dropdown_vtype")), G_LIST_MODEL(model));
     g_object_unref(model);

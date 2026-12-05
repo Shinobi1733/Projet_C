@@ -759,7 +759,7 @@ static void stat_visit(void *data, void *user) {
     if (r->flags & SESS_FINED) c->st->fined_sessions++;
     if (same_day((time_t)r->out, c->now)) c->st->revenue_today += r->amount - r->paid_before;
     c->total_min += (double)(r->out - r->in) / 60.0;
-    if (r->vehicule_type >= 0 && r->vehicule_type < 16) c->st->by_type[r->vehicule_type]++;
+    if (r->vehicule_type >= 0 && r->vehicule_type < VTYPE_TOTAL) c->st->by_type[r->vehicule_type]++;
 }
 
 static void state_count(void *data, void *user) {

@@ -1,190 +1,156 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Parking</title>
-<style>
-  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2733; --dim:#667; --acc:#1c7ed6; --ok:#2b8a3e; --bad:#c92a2a; --warn:#e67700; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--acc); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
-  header h1 { font-size:18px; margin:0; }
-  main { max-width:760px; margin:0 auto; padding:12px; }
-  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px #0002; }
-  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
-  input[type=text] { width:100%; padding:10px; border:1px solid #bbb; border-radius:8px; font-size:16px; }
-  button { padding:10px 14px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-size:15px; cursor:pointer; margin:4px 4px 4px 0; }
-  button.sec { background:#e9ecef; color:var(--ink); }
-  button.bad { background:var(--bad); }
-  button.ok { background:var(--ok); }
-  button:disabled { opacity:.45; cursor:default; }
-  .big { font-size:22px; font-weight:600; }
-  .dim { color:var(--dim); font-size:13px; }
-  .warn { color:var(--warn); font-weight:600; }
-  .err { color:var(--bad); font-weight:600; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .node { text-align:center; padding:12px; border:2px dashed var(--acc); border-radius:12px; margin:8px 0; }
-  .grid { display:grid; gap:5px; margin:6px 0 12px; }
-  .cell { padding:8px 2px; font-size:12px; margin:0; border:1px solid #0002; color:#222; }
-  .std { background:#d8f3dc; } .vip { background:#ffe8a3; } .acc { background:#cfe8ff; } .vipacc { background:#e5d4ff; }
-  .busy { background:#ced4da; color:#777; } .mine { background:var(--ok); color:#fff; } .wrongc { background:var(--bad); color:#fff; }
-  .legend span { display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; margin-right:4px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Parkside — Smart parking</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-<header><h1>Smart Parking</h1><span id="who" class="dim" style="color:#fff"></span></header>
-<main id="app"></main>
-<script>
-"use strict";
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const api = async (path, params = {}) => {
-  const q = new URLSearchParams(params).toString();
-  const r = await fetch("/api/" + path + (q ? "?" + q : ""), { cache: "no-store" });
-  return r.json();
-};
-let profile = JSON.parse(localStorage.getItem("sp_profile") || "null");
-let timer = null;
-let flash = "";
+  <header class="app-header">
+    <a class="brand" href="#" aria-label="Parkside home">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span>parkside<span class="brand-period">.</span></span>
+    </a>
+    <div class="header-actions">
+      <span class="connection-badge" id="connection-status"><i></i> Connecting</span>
+      <span class="account-label" id="account-label"></span>
+      <button class="header-button" id="theme-button" type="button" aria-label="Switch color theme">Dark mode</button>
+      <button class="header-button" id="qr-button" type="button">Show QR code</button>
+    </div>
+  </header>
 
-const save = () => localStorage.setItem("sp_profile", JSON.stringify(profile));
-const who = () => ({ uid: profile.uid, plate: profile.plate, vt: profile.vt, vip: profile.vip ? 1 : 0,
-                     acc: profile.acc ? 1 : 0, terms: profile.terms ? 1 : 0, card: profile.pay === "card" ? profile.card : "" });
-const money = (x) => Number(x).toFixed(3) + " TND";
-const dur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`;
+  <main class="setup-view" id="setup-view">
+    <section class="setup-intro">
+      <p class="eyebrow">CUSTOMER PARKING</p>
+      <h1 id="setup-heading">Create your parking profile<span>.</span></h1>
+      <p>Register your vehicle to join the live parking queue, choose a space, and track your stay.</p>
+    </section>
 
-/* ---------------------------------------------------------------- first run / profile */
-async function showSetup() {
-  clearInterval(timer);
-  const tree = await api("tree");
-  let node = tree, path = [];
-  const p = profile || { uid: "", plate: "", vt: -1, vtName: "", vip: false, acc: false, terms: false, pay: "cash", card: "" };
-  const draw = () => {
-    $("#app").innerHTML = `
-    <div class="card"><div class="big">${profile ? "Your profile" : "Welcome - first run"}</div>
-      <label>User id</label><input type="text" id="uid" value="${esc(p.uid)}" placeholder="U-1024">
-      <label>Vehicle plate (matricule)</label><input type="text" id="plate" value="${esc(p.plate)}" placeholder="123 TN 4567">
-      <label>Vehicle type - walk the tree: ${p.vt >= 0 ? "<b>selected: " + esc(p.vtName) + "</b>" : "not chosen yet"}</label>
-      <div class="node"><div class="big">${esc(node.name)}</div>
-        <div class="row" style="justify-content:center">
-          <button class="sec" id="up" ${path.length ? "" : "disabled"}>&uarr; back</button>
-          <button class="sec" id="lf" ${node.l ? "" : "disabled"}>&larr; ${node.l ? esc(node.l.name) : "-"}</button>
-          <button class="ok" id="me">This is my type</button>
-          <button class="sec" id="rt" ${node.r ? "" : "disabled"}>${node.r ? esc(node.r.name) : "-"} &rarr;</button>
-        </div><div class="dim">alphabetical tree: left = comes before, right = comes after</div></div>
-      <label><input type="checkbox" id="acc" ${p.acc ? "checked" : ""}> I am an accessibility user</label>
-      <label><input type="checkbox" id="terms" ${p.terms ? "checked" : ""}> I accept the terms &amp; conditions (a standard place may be used if no accessibility place is free)</label>
-      <label>Payment</label>
-      <div class="row"><label><input type="radio" name="pay" value="cash" ${p.pay !== "card" ? "checked" : ""}> Cash</label>
-        <label><input type="radio" name="pay" value="card" ${p.pay === "card" ? "checked" : ""}> Credit card</label></div>
-      <input type="text" id="card" value="${esc(p.card)}" placeholder="Card id (credit card only)">
-      <label>VIP: ${p.vip ? "<b class='warn'>subscription active</b>" : "no subscription"}</label>
-      <button id="vip" class="sec">${p.vip ? "Cancel the VIP subscription" : "Buy the VIP subscription"}</button>
-      <div id="msg" class="err"></div>
-      <div><button id="save">Save and continue</button></div></div>`;
-    const read = () => { p.uid = $("#uid").value.trim(); p.plate = $("#plate").value.trim(); p.acc = $("#acc").checked;
-      p.terms = $("#terms").checked; p.pay = document.querySelector("input[name=pay]:checked").value; p.card = $("#card").value.trim(); };
-    $("#up").onclick = () => { read(); node = path.pop(); draw(); };
-    $("#lf").onclick = () => { read(); path.push(node); node = node.l; draw(); };
-    $("#rt").onclick = () => { read(); path.push(node); node = node.r; draw(); };
-    $("#me").onclick = () => { read(); p.vt = node.id; p.vtName = node.name; draw(); };
-    $("#vip").onclick = () => { read();
-      if (!p.vip && !(p.pay === "card" && p.card)) { $("#msg").textContent = "A VIP subscription needs a valid credit card id."; return; }
-      p.vip = !p.vip; draw(); };
-    $("#save").onclick = () => { read();
-      if (!p.uid || !p.plate || p.vt < 0) { $("#msg").textContent = "User id, plate and vehicle type are required."; return; }
-      if (p.pay === "card" && !p.card) { $("#msg").textContent = "Enter the credit card id or choose cash."; return; }
-      profile = p; save(); showMain(); };
-  };
-  draw();
-}
+    <form class="setup-card" id="setup-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="user-id">User ID <span>*</span></label>
+          <input id="user-id" name="userId" type="text" maxlength="15" autocomplete="username" placeholder="For example, U-1024" required>
+        </div>
+        <div class="field">
+          <label for="plate-type">Tunisian plate type <span>*</span></label>
+          <select id="plate-type" name="plateType">
+            <option value="standard">Standard / private &amp; commercial</option>
+            <option value="rental">Rental car</option>
+            <option value="government">Government / ministry</option>
+            <option value="military">Military</option>
+            <option value="diplomatic">Diplomatic corps / mission</option>
+            <option value="temporary">Temporary</option>
+            <option value="foreign-temporary">Foreign temporary resident</option>
+            <option value="dealer">Dealer testing</option>
+          </select>
+        </div>
+      </div>
+      <div class="plate-inputs" id="plate-inputs"></div>
+      <div class="plate-preview" id="plate-preview" data-plate-type="standard" dir="ltr">Enter plate details to preview the plate.</div>
+      <small class="field-help plate-help">The plate is sent to the host app in a normalized format for matching and duplicate checks.</small>
 
-/* ---------------------------------------------------------------- main screen */
-async function showMain() {
-  clearInterval(timer);
-  $("#who").textContent = profile.uid + " - " + profile.plate.toUpperCase();
-  await refresh();
-  timer = setInterval(refresh, 1500);
-}
+      <div class="field">
+        <label>Vehicle type <span>*</span></label>
+        <div class="tree-picker" id="vehicle-tree">
+          <strong id="tree-name">Loading vehicle types…</strong>
+          <div class="tree-options" id="tree-options"></div>
+          <div class="tree-actions">
+            <button class="secondary-button" id="tree-back" type="button" disabled>← Back</button>
+          </div>
+          <span class="field-help" id="selected-type">Choose a type from the project vehicle tree.</span>
+        </div>
+      </div>
 
-async function act(path, extra = {}) {
-  const r = await api(path, { ...who(), ...extra });
-  flash = r.msg || "";
-  await refresh();
-  return r;
-}
+      <div class="preference-grid">
+        <label class="check-option">
+          <input id="accessibility" type="checkbox">
+          <span><strong>Accessibility space</strong><small>I need an accessibility space.</small></span>
+        </label>
+        <label class="check-option">
+          <input id="terms" type="checkbox">
+          <span><strong>Accept the terms</strong><small>Allow a standard space if no matching accessible space is free.</small></span>
+        </label>
+      </div>
 
-async function refresh() {
-  if (!profile) return;
-  const st = await api("status", { plate: profile.plate });
-  let html = `<div class="card">`;
-  if (!st.found) {
-    html += `<div class="big">Welcome ${esc(profile.uid)}</div>
-      <div class="dim">${esc(profile.vtName)} - ${profile.vip ? "VIP" : "visitor"}${profile.acc ? " - accessibility" : ""}</div>
-      <p>Parking: ${st.free} free place(s), ${st.vip_queue + st.visitor_queue} vehicle(s) waiting.</p>
-      <button id="signin">Sign in at the parking</button>
-      <button id="reserve" class="sec" ${profile.vip ? "" : "disabled"}>Reserve a place (VIP)</button>
-      <button id="profile" class="sec">Profile</button>`;
-  } else if (st.state === "queued") {
-    html += `<div class="big">You are in the ${st.vip ? "VIP" : "visitor"} queue</div>
-      <p class="big">Position ${st.queue_pos}</p><button id="leave" class="bad">Leave the queue</button>`;
-  } else if (st.state === "reserved") {
-    html += `<div class="big">Place ${esc(st.space)} reserved</div>
-      <p class="dim">Billing already started: ${money(st.bill.amount)} so far. The reservation expires in ${Math.max(0, st.expires_in)} s.</p>
-      <button id="clockin" class="ok">I arrived (clock in)</button><button id="leave" class="bad">Cancel and pay</button>`;
-  } else if (st.state === "parked") {
-    html += `<div class="big">Parked at ${esc(st.space)}</div>
-      <p>Duration ${dur(st.bill.seconds)} - fare so far <b>${money(st.bill.amount)}</b>
-      ${st.bill.prepaid > 0 ? "<br><span class='dim'>already charged to your card: " + money(st.bill.prepaid) + "</span>" : ""}
-      ${st.fines > 0 ? "<br><span class='warn'>includes security fee " + money(st.fines) + "</span>" : ""}</p>
-      <button id="leave" class="ok">Leave and pay ${money(st.bill.due)}</button>`;
-  } else if (st.state === "security") {
-    html += `<div class="big err">Security is on its way</div>
-      <p>A security intervention fee of <b>${money(st.fines)}</b> was charged.</p>
-      <button id="stay" class="ok">Park with guidance (fee paid at the end)</button>
-      <button id="leave" class="bad">Pay the fee and leave</button>`;
-  } else { /* searching / wrong */
-    const wrong = st.state === "wrong";
-    html += `<div class="big">${wrong ? "<span class='warn'>Wrong place!</span>" : "Choose your place"}</div>
-      <p>Time left before security is sent: <b class="${st.tolerance_left < 60 ? "err" : ""}">${Math.max(0, st.tolerance_left)} s</b>
-      - wrong places: ${st.attempts}/3</p><div id="grid"></div>`;
-  }
-  if (flash) html += `<p class="warn">${esc(flash)}</p>`;
-  html += `</div>`;
-  $("#app").innerHTML = html;
+      <div class="field">
+        <span class="field-label">Payment method</span>
+        <div class="payment-options">
+          <label><input type="radio" name="payment" value="cash" checked> Cash at exit</label>
+          <label><input type="radio" name="payment" value="card"> Card reference</label>
+        </div>
+      </div>
+      <div class="field" id="card-field" hidden>
+        <label for="card-reference">Card reference <span>*</span></label>
+        <input id="card-reference" name="cardReference" type="text" maxlength="23" autocomplete="off" placeholder="Reference only — never enter a card number">
+        <small class="field-help">No payment is processed by this demo.</small>
+      </div>
 
-  const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
-  on("signin", () => act("signin")); on("reserve", () => act("reserve"));
-  on("profile", () => { flash = ""; showSetup(); });
-  on("leave", async () => { const r = await act("leave"); if (r.ok) flash = r.msg; });
-  on("clockin", () => act("clockin"));
-  on("stay", () => act("security", { choice: "stay" }));
-  if (st.found && (st.state === "searching" || st.state === "wrong")) drawGrid();
-}
+      <label class="check-option vip-option">
+        <input id="vip" type="checkbox">
+        <span><strong>Enable VIP demo membership</strong><small>VIP customers can reserve a space. This demo does not take payment.</small></span>
+      </label>
+      <p class="form-error" id="setup-error" role="alert"></p>
+      <div class="setup-actions">
+        <button class="primary-button" type="submit">Continue to the parking map <span aria-hidden="true">→</span></button>
+        <p>Profile details are stored in this browser. The live parking state is managed by the host app.</p>
+      </div>
+    </form>
+  </main>
 
-async function drawGrid() {
-  const g = await api("grid", { plate: profile.plate });
-  let html = `<div class="legend"><span class="std">visitor</span><span class="vip">VIP</span><span class="acc">accessibility</span>
-    <span class="vipacc">VIP+acc.</span><span class="busy">taken</span></div>`;
-  for (const b of g.blocks) {
-    html += `<b>Block ${esc(b.letter)}</b><div class="grid" style="grid-template-columns:repeat(${b.cols},1fr)">`;
-    for (const c of b.cells) {
-      const cls = c.mine ? (c.wrong ? "wrongc" : "mine") : c.busy ? "busy" : c.k;
-      html += `<button class="cell ${cls}" data-id="${c.id}" ${c.busy && !c.mine ? "disabled" : ""}>${c.id}</button>`;
-    }
-    html += `</div>`;
-  }
-  const el = $("#grid");
-  if (!el) return;
-  el.innerHTML = html;
-  el.querySelectorAll(".cell").forEach((b) => b.onclick = async () => {
-    const r = await api("take", { plate: profile.plate, space: b.dataset.id });
-    flash = r.msg || ""; await refresh();
-  });
-}
+  <main class="parking-view" id="parking-view" hidden>
+    <section class="session-bar" aria-live="polite">
+      <div class="session-copy">
+        <p class="eyebrow">LIVE PARKING SESSION</p>
+        <div class="session-summary" id="session-summary"></div>
+        <p class="session-message" id="session-message"></p>
+      </div>
+      <div class="session-actions" id="session-actions"></div>
+      <div class="lot-stats">
+        <span><strong id="free-count">—</strong><small>free</small></span>
+        <span><strong id="queue-count">—</strong><small>waiting</small></span>
+      </div>
+    </section>
 
-(profile ? showMain : showSetup)();
-</script>
+    <section class="map-card" aria-labelledby="map-title">
+      <div class="map-heading">
+        <div>
+          <p class="eyebrow">PARKING MAP</p>
+          <h1 id="map-title">Choose a place<span>.</span></h1>
+        </div>
+        <div class="map-tools">
+          <span class="refresh-indicator" id="refresh-indicator"><i></i> Live updates</span>
+          <button class="header-button" id="refresh-button" type="button">Refresh</button>
+        </div>
+      </div>
+      <div class="map-legend" aria-label="Parking space legend">
+        <span><i class="legend-swatch free"></i> Free</span>
+        <span><i class="legend-swatch vip"></i> VIP</span>
+        <span><i class="legend-swatch accessible"></i> Accessibility</span>
+        <span><i class="legend-swatch occupied"></i> Occupied</span>
+        <span><i class="legend-swatch yours"></i> Your vehicle</span>
+      </div>
+      <div class="parking-map" id="parking-map" aria-live="polite">
+        <p class="map-placeholder">Loading the parking layout…</p>
+      </div>
+      <p class="map-footnote" id="map-footnote">The host app confirms each choice. If another customer takes a spot first, the map will update automatically.</p>
+    </section>
+    <p class="screen-error" id="screen-error" role="alert" hidden></p>
+  </main>
+
+  <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-title">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">SHARE THE PARKING APP</p><h2 id="qr-title">Scan to join</h2></div>
+      <button class="dialog-close" id="close-qr" type="button" aria-label="Close QR code">×</button>
+    </div>
+    <div class="qr-image" id="qr-image"></div>
+    <p class="qr-url" id="qr-url"></p>
+    <p class="qr-note" id="qr-note">Connect to the same Wi-Fi network before opening the link.</p>
+    <button class="secondary-button copy-button" id="copy-url" type="button">Copy link</button>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

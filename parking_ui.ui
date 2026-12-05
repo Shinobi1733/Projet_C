@@ -153,7 +153,13 @@
               <object class="GtkStackPage">
                 <property name="name">page_parking</property>
                 <property name="title">Map</property>
-                <property name="child"><object class="GtkNotebook" id="blocks_notebook"><property name="scrollable">True</property></object></property>
+                <property name="child">
+                  <object class="GtkNotebook" id="blocks_notebook">
+                    <property name="scrollable">True</property>
+                    <property name="hexpand">True</property>
+                    <property name="vexpand">True</property>
+                  </object>
+                </property>
               </object>
             </child>
             <child>

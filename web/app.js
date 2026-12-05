@@ -1,12 +1,44 @@
 "use strict";
 
-const PROFILE_KEY = "parkside.project-profile";
+const PROFILE_KEY = "parkside.project-profile.v2";
 const THEME_KEY = "parkside.theme";
 const REFRESH_INTERVAL_MS = 1500;
+const PLATE_TYPES = {
+  standard: [
+    { key: "series", label: "Series (3 digits)", maxLength: 3, pattern: "[0-9]{3}", inputMode: "numeric", placeholder: "123" },
+    { key: "registration", label: "Registration number (4 digits)", maxLength: 4, pattern: "[0-9]{4}", inputMode: "numeric", placeholder: "4567" }
+  ],
+  rental: [
+    { key: "series", label: "Series (3 digits)", maxLength: 3, pattern: "[0-9]{3}", inputMode: "numeric", placeholder: "123" },
+    { key: "registration", label: "Registration number (4 digits)", maxLength: 4, pattern: "[0-9]{4}", inputMode: "numeric", placeholder: "4567" }
+  ],
+  government: [
+    { key: "ministry", label: "Ministry / state code (2 digits)", maxLength: 2, pattern: "[0-9]{2}", inputMode: "numeric", placeholder: "02" },
+    { key: "registration", label: "Registration number (6 digits)", maxLength: 6, pattern: "[0-9]{6}", inputMode: "numeric", placeholder: "123456" }
+  ],
+  military: [
+    { key: "serial", label: "Five-digit number or acronym", maxLength: 5, pattern: "[A-Za-z0-9]{1,5}", inputMode: "text", placeholder: "12345" }
+  ],
+  diplomatic: [
+    { key: "code", label: "Diplomatic code", options: ["CD", "MD", "CMD"] },
+    { key: "registration", label: "Registration digits", maxLength: 6, pattern: "[0-9]{1,6}", inputMode: "numeric", placeholder: "12345" }
+  ],
+  temporary: [
+    { key: "serial", label: "Temporary number (5 digits)", maxLength: 5, pattern: "[0-9]{5}", inputMode: "numeric", placeholder: "12345" }
+  ],
+  "foreign-temporary": [
+    { key: "serial", label: "Temporary number (5 digits)", maxLength: 5, pattern: "[0-9]{5}", inputMode: "numeric", placeholder: "12345" }
+  ],
+  dealer: [
+    { key: "serial", label: "Dealer test number (5 digits)", maxLength: 5, pattern: "[0-9]{5}", inputMode: "numeric", placeholder: "12345" }
+  ]
+};
 
 const $ = (selector) => document.querySelector(selector);
 const setupView = $("#setup-view");
 const setupForm = $("#setup-form");
+const plateInputs = $("#plate-inputs");
+const platePreview = $("#plate-preview");
 const parkingView = $("#parking-view");
 const parkingMap = $("#parking-map");
 const screenError = $("#screen-error");
@@ -46,6 +78,8 @@ function readProfile() {
     ...value,
     uid: value.uid.trim(),
     plate: value.plate.trim().toUpperCase(),
+    plateDisplay: typeof value.plateDisplay === "string" ? value.plateDisplay : value.plate.trim(),
+    plateParts: value.plateParts && typeof value.plateParts === "object" ? value.plateParts : {},
     vip: Boolean(value.vip),
     acc: Boolean(value.acc),
     terms: Boolean(value.terms),
@@ -121,10 +155,16 @@ function showSetup() {
   refreshTimer = null;
   parkingView.hidden = true;
   setupView.hidden = false;
-  $("#account-label").textContent = profile ? `${profile.uid} · ${profile.plate}` : "";
+  $("#account-label").textContent = profile ? `${profile.uid} · ${profile.plateDisplay}` : "";
   $("#user-id").value = profile?.uid || "";
-  $("#plate").value = profile?.plate || "";
+  const plateType = PLATE_TYPES[profile?.plateType] ? profile.plateType : "standard";
+  $("#plate-type").value = plateType;
+  renderPlateInputs(plateType, profile?.plateType === plateType ? profile.plateParts : {});
   selectedType = profile ? { id: profile.vt, name: profile.vtName || "" } : null;
+  if (tree) {
+    treeNode = tree;
+    treePath = [];
+  }
   $("#accessibility").checked = profile?.acc || false;
   $("#terms").checked = profile?.terms || false;
   $("#vip").checked = profile?.vip || false;
@@ -140,7 +180,7 @@ function showSetup() {
 function showParking() {
   setupView.hidden = true;
   parkingView.hidden = false;
-  $("#account-label").textContent = `${profile.uid} · ${profile.plate}`;
+  $("#account-label").textContent = `${profile.uid} · ${profile.plateDisplay}`;
   showError("");
   refresh();
   if (!refreshTimer) refreshTimer = window.setInterval(refresh, REFRESH_INTERVAL_MS);
@@ -148,7 +188,7 @@ function showParking() {
 
 async function loadTree() {
   const result = await api("tree");
-  if (!result || typeof result !== "object" || typeof result.name !== "string") {
+  if (!result || typeof result !== "object" || typeof result.name !== "string" || !Array.isArray(result.children)) {
     throw new Error("The project vehicle-type tree could not be loaded.");
   }
   tree = result;
@@ -159,21 +199,155 @@ async function loadTree() {
 
 function renderTree() {
   if (!treeNode) return;
-  $("#tree-name").textContent = treeNode.name;
+  const options = $("#tree-options");
+  const currentPath = [...treePath.map((node) => node.name), treeNode.name];
+  $("#tree-name").textContent = currentPath.join(" / ");
   $("#tree-back").disabled = treePath.length === 0;
-  $("#tree-left").disabled = !treeNode.l;
-  $("#tree-right").disabled = !treeNode.r;
-  $("#tree-select").disabled = false;
+  options.replaceChildren();
+  treeNode.children.forEach((child) => {
+    const leaf = Number.isInteger(child.id) && child.id >= 0;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tree-option";
+    if (leaf) button.classList.add("tree-option-leaf");
+    if (leaf && selectedType?.id === child.id) button.classList.add("is-selected");
+    const name = document.createElement("span");
+    name.textContent = child.name;
+    const hint = document.createElement("small");
+    hint.textContent = leaf ? (selectedType?.id === child.id ? "Selected" : "Select") : "Open";
+    button.append(name, hint);
+    button.addEventListener("click", () => {
+      if (leaf) {
+        selectedType = { id: child.id, name: [...currentPath, child.name].join(" / ") };
+        renderTree();
+      } else {
+        treePath.push(treeNode);
+        treeNode = child;
+        renderTree();
+      }
+    });
+    options.append(button);
+  });
   $("#selected-type").textContent = selectedType
     ? `Selected: ${selectedType.name}`
     : "Choose a type from the project vehicle tree.";
 }
 
+function renderPlateInputs(type, initial = {}) {
+  const fields = PLATE_TYPES[type];
+  if (!fields) throw new Error("Unknown Tunisian plate type.");
+  plateInputs.replaceChildren();
+  fields.forEach((field) => {
+    const wrapper = document.createElement("div");
+    wrapper.className = "field plate-field";
+    const id = `plate-${field.key}`;
+    const label = document.createElement("label");
+    label.htmlFor = id;
+    label.append(document.createTextNode(field.label));
+    const required = document.createElement("span");
+    required.textContent = " *";
+    label.append(required);
+
+    const input = field.options ? document.createElement("select") : document.createElement("input");
+    input.id = id;
+    input.name = field.key;
+    input.dataset.platePart = field.key;
+    input.required = true;
+    if (field.options) {
+      field.options.forEach((option) => {
+        const element = document.createElement("option");
+        element.value = option;
+        element.textContent = option;
+        input.append(element);
+      });
+    } else {
+      input.type = "text";
+      input.maxLength = field.maxLength;
+      input.pattern = field.pattern;
+      input.inputMode = field.inputMode;
+      input.autocomplete = "off";
+      input.placeholder = field.placeholder;
+    }
+    if (initial[field.key]) input.value = initial[field.key];
+    input.addEventListener("input", updatePlatePreview);
+    input.addEventListener("change", updatePlatePreview);
+    wrapper.append(label, input);
+    plateInputs.append(wrapper);
+  });
+  platePreview.dataset.plateType = type;
+  updatePlatePreview();
+}
+
+function readPlateParts() {
+  const parts = {};
+  plateInputs.querySelectorAll("[data-plate-part]").forEach((input) => {
+    parts[input.dataset.platePart] = input.value.trim();
+  });
+  return parts;
+}
+
+function formatPlate(type, parts) {
+  let plate;
+  let display;
+  switch (type) {
+    case "standard":
+      plate = `${parts.series || ""}تونس${parts.registration || ""}`;
+      display = `${parts.series || "XXX"} تونس ${parts.registration || "XXXX"}`;
+      break;
+    case "rental":
+      plate = `${parts.series || ""}تونس${parts.registration || ""}`;
+      display = `${parts.series || "XXX"} تونس ${parts.registration || "XXXX"}`;
+      break;
+    case "government":
+      plate = `${parts.ministry || ""}-${parts.registration || ""}`;
+      display = `${parts.ministry || "XX"} - ${parts.registration || "XXXXXX"}`;
+      break;
+    case "military":
+      plate = `MIL${(parts.serial || "").toUpperCase()}`;
+      display = `🇹🇳 ${(parts.serial || "12345").toUpperCase()}`;
+      break;
+    case "diplomatic": {
+      const arabicCodes = { CD: "سلك دبلوماسي", MD: "بعثة دبلوماسية", CMD: "رئيس بعثة دبلوماسية" };
+      plate = `${parts.code || ""}${parts.registration || ""}`;
+      display = `${parts.code || "CD"} ${parts.registration || "12345"} · ${arabicCodes[parts.code] || "السلك الدبلوماسي"}`;
+      break;
+    }
+    case "temporary":
+      plate = `${parts.serial || ""}تن`;
+      display = `${parts.serial || "12345"} ت ن`;
+      break;
+    case "foreign-temporary":
+      plate = `${parts.serial || ""}نت`;
+      display = `${parts.serial || "12345"} ن ت`;
+      break;
+    case "dealer":
+      plate = `${parts.serial || ""}عع`;
+      display = `${parts.serial || "12345"} ع ع`;
+      break;
+    default:
+      return null;
+  }
+  return { plate, display };
+}
+
+function updatePlatePreview() {
+  const type = $("#plate-type").value;
+  const formatted = formatPlate(type, readPlateParts());
+  platePreview.dataset.plateType = type;
+  platePreview.textContent = formatted?.display || "Enter plate details to preview the plate.";
+}
+
 function readSetupValues() {
   const payment = document.querySelector('input[name="payment"]:checked');
+  const plateType = $("#plate-type").value;
+  const plateParts = readPlateParts();
+  const formattedPlate = formatPlate(plateType, plateParts);
   return {
     uid: $("#user-id").value.trim(),
-    plate: $("#plate").value.trim().toUpperCase().replace(/\s+/g, ""),
+    plate: formattedPlate?.plate.trim().toUpperCase().replace(/\s+/g, "") || "",
+    plateDisplay: formattedPlate?.display || "",
+    plateType,
+    plateParts,
     vt: selectedType?.id ?? profile?.vt,
     vtName: selectedType?.name ?? profile?.vtName,
     vip: $("#vip").checked,
@@ -192,7 +366,8 @@ function updateCardField() {
 
 function validateProfile(candidate) {
   if (!candidate.uid || candidate.uid.length > 15) return "Enter a user ID of 1–15 characters.";
-  if (!candidate.plate || candidate.plate.length > 15) return "Enter a vehicle plate of 1–15 characters.";
+  if (!candidate.plate || new TextEncoder().encode(candidate.plate).length > 15) return "Enter valid plate details (the normalized plate must fit in 15 bytes).";
+  if (!PLATE_TYPES[candidate.plateType]) return "Choose a supported Tunisian plate type.";
   if (!Number.isInteger(candidate.vt) || candidate.vt < 0) return "Choose your vehicle type from the project tree.";
   if (candidate.pay === "card" && !candidate.card) return "Enter a card reference, not a card number.";
   if (candidate.vip && (candidate.pay !== "card" || !candidate.card)) {
@@ -400,13 +575,6 @@ function renderMap(grid, status) {
   $("#free-count").textContent = String(free);
 }
 
-function setTreeNode(next, rememberCurrent) {
-  if (!next) return;
-  if (rememberCurrent) treePath.push(treeNode);
-  treeNode = next;
-  renderTree();
-}
-
 function openQrDialog() {
   const target = new URL(window.location.href);
   target.hash = "";
@@ -577,15 +745,10 @@ $("#copy-url").addEventListener("click", async () => {
 });
 $("#refresh-button").addEventListener("click", refresh);
 document.querySelectorAll('input[name="payment"]').forEach((input) => input.addEventListener("change", updateCardField));
+$("#plate-type").addEventListener("change", () => renderPlateInputs($("#plate-type").value));
 $("#tree-back").addEventListener("click", () => {
   if (!treePath.length) return;
   treeNode = treePath.pop();
-  renderTree();
-});
-$("#tree-left").addEventListener("click", () => setTreeNode(treeNode?.l, true));
-$("#tree-right").addEventListener("click", () => setTreeNode(treeNode?.r, true));
-$("#tree-select").addEventListener("click", () => {
-  selectedType = { id: treeNode.id, name: treeNode.name };
   renderTree();
 });
 
