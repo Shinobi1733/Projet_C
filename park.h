@@ -163,6 +163,17 @@ typedef struct ParkStats {
     int by_type[VTYPE_TOTAL];          /* stays per current or legacy vehicle type id */
 } ParkStats;
 
+typedef struct ParkDailyStats {
+    int completed_stays;
+    int fined_stays;
+    double parking_revenue;
+    double avg_stay_min;
+    int vip_subscribers;
+    double vip_subscription_revenue;
+    bool vip_subscription_revenue_available;
+    int by_type[VTYPE_TOTAL];
+} ParkDailyStats;
+
 /* --------------------------------------------------------- the manager */
 typedef struct ParkingManager {
     /* O(1) counters of FREE spaces by category */
@@ -268,6 +279,9 @@ Bill park_estimate(const ParkingManager *pm, const vehicule *v);
 bool park_checkout(ParkingManager *pm, const char *plate, Bill *bill_out);
 /* statistics + module C: journal */
 void park_stats(const ParkingManager *pm, ParkStats *st);
+/* Returns local dates represented by completed history records, newest first. Caller frees. */
+bool park_history_dates(const ParkingManager *pm, time_t **dates, size_t *count);
+bool park_stats_for_day(const ParkingManager *pm, time_t day, ParkDailyStats *st);
 void park_log(ParkingManager *pm, const char *fmt, ...);
 typedef void (*journal_fn)(const JournalEntry *e, void *user_data);
 void park_journal_foreach(ParkingManager *pm, int max, journal_fn fn, void *user_data); /* newest first */

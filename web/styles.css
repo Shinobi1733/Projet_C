@@ -146,6 +146,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .session-message.warning { color: var(--red); }
 .session-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .session-actions button { min-height: 35px; }
+.vip-payment-hint { flex-basis: 100%; color: var(--muted); font-size: 9px; text-align: right; }
 .lot-stats { display: flex; gap: 18px; padding-left: 15px; border-left: 1px solid var(--line); }
 .lot-stats span { display: grid; justify-items: center; gap: 1px; }
 .lot-stats strong { font-size: 18px; line-height: 1; }

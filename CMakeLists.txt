@@ -61,3 +61,8 @@ enable_testing()
 add_executable(park_test tests/test_park.c)
 target_link_libraries(park_test PRIVATE parking_core)
 add_test(NAME park_rules COMMAND park_test)
+
+# Exercise the customer subscription endpoint without starting the HTTP listener.
+add_executable(web_subscription_test tests/test_web_subscription.c)
+target_link_libraries(web_subscription_test PRIVATE parking_core PkgConfig::GTK4)
+add_test(NAME web_subscription_payment COMMAND web_subscription_test)

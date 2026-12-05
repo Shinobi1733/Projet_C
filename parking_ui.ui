@@ -212,9 +212,9 @@
                 <property name="name">page_stats</property>
                 <property name="title">Statistics</property>
                 <property name="child"><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">8</property><property name="margin-top">12</property><property name="margin-bottom">12</property><property name="margin-start">12</property><property name="margin-end">12</property>
-<child><object class="GtkLabel"><property name="label">Parking performance indicators</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
-<child><object class="GtkFrame"><property name="label">Occupancy</property><child><object class="GtkProgressBar" id="progress_occupancy"><property name="show-text">True</property><property name="margin-top">16</property><property name="margin-bottom">16</property><property name="margin-start">12</property><property name="margin-end">12</property></object></child></object></child>
-<child><object class="GtkFrame"><property name="label">Total revenue today (parking + VIP)</property><child><object class="GtkLabel" id="lbl_revenue"><property name="label">0.000 TND</property><style><class name="title-2"/><class name="success"/></style></object></child></object></child>
+<child><object class="GtkLabel"><property name="label">Daily parking report</property><property name="xalign">0</property><style><class name="title-2"/></style></object></child>
+<child><object class="GtkBox"><property name="orientation">horizontal</property><property name="spacing">8</property><child><object class="GtkLabel"><property name="label">Registered date</property><property name="xalign">0</property></object></child><child><object class="GtkDropDown" id="dropdown_stats_date"><property name="hexpand">True</property><property name="model"><object class="GtkStringList"/></property></object></child></object></child>
+<child><object class="GtkFrame" id="frame_stats_revenue"><property name="label">Revenue for selected date</property><child><object class="GtkLabel" id="lbl_revenue"><property name="label">0.000 TND</property><style><class name="title-2"/><class name="success"/></style></object></child></object></child>
 <child><object class="GtkLabel" id="lbl_stats"><property name="wrap">True</property><property name="xalign">0</property><property name="yalign">0</property><property name="vexpand">True</property><property name="selectable">True</property></object></child></object></property>
               </object>
             </child>

@@ -51,6 +51,14 @@ static const char *P(GHashTable *q, const char *k) {
     return v ? v : "";
 }
 
+static bool has_card_reference(const char *card) {
+    if (!card || strlen(card) > 23) return false;
+    for (; *card; card++) {
+        if (!g_ascii_isspace((guchar)*card)) return true;
+    }
+    return false;
+}
+
 static void read_info(ParkingManager *pm, GHashTable *q, VehicleInfo *i) {
     memset(i, 0, sizeof *i);
     snprintf(i->user_id, sizeof i->user_id, "%s", P(q, "uid"));
@@ -73,6 +81,10 @@ static void api_membership(ParkingManager *pm, GHashTable *q, GString *out) {
 static void api_subscribe(ParkingManager *pm, GHashTable *q, GString *out) {
     const char *uid = P(q, "uid");
     const char *plate = P(q, "plate");
+    if (strcmp(P(q, "pay"), "card") != 0 || !has_card_reference(P(q, "card"))) {
+        js_reply(out, false, "Choose card payment and enter a card reference to subscribe to VIP.", "card_required");
+        return;
+    }
     char previous_plate[PLATE_LEN] = "";
     bool was_active = false;
     for (unsigned i = 0; i < list_size(pm->vip_subscriptions); i++) {
