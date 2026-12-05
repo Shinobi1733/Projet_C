@@ -3,6 +3,8 @@
 const PROFILE_KEY = "parkside.project-profile.v2";
 const THEME_KEY = "parkside.theme";
 const REFRESH_INTERVAL_MS = 1500;
+const ACTIVE_TYPE_COUNT = 20;
+const LEGACY_TYPE_COUNT = 15;
 const PLATE_TYPES = {
   standard: [
     { key: "series", label: "Series (3 digits)", maxLength: 3, pattern: "[0-9]{3}", inputMode: "numeric", placeholder: "123" },
@@ -59,6 +61,7 @@ let refreshAgain = false;
 let actionInProgress = false;
 let actionNotice = "";
 let toastTimer;
+let vipMonthlyFee = 30;
 
 function readProfile() {
   const saved = localStorage.getItem(PROFILE_KEY);
@@ -73,6 +76,9 @@ function readProfile() {
   if (!value || typeof value !== "object" || typeof value.uid !== "string" ||
       typeof value.plate !== "string" || !Number.isInteger(value.vt) || value.vt < 0) {
     throw new Error("The saved parking profile is incomplete. Set up your profile again.");
+  }
+  if (value.vt >= ACTIVE_TYPE_COUNT && value.vt < ACTIVE_TYPE_COUNT + LEGACY_TYPE_COUNT) {
+    value.vt -= LEGACY_TYPE_COUNT;
   }
   return {
     ...value,
@@ -131,11 +137,17 @@ function profileParameters() {
     uid: profile.uid,
     plate: profile.plate,
     vt: String(profile.vt),
-    vip: profile.vip ? "1" : "0",
     acc: profile.acc ? "1" : "0",
     terms: profile.terms ? "1" : "0",
     card: profile.pay === "card" ? profile.card : ""
   };
+}
+
+function updateVipOffer() {
+  const label = $("#vip-offer");
+  if (label) {
+    label.textContent = `${money(vipMonthlyFee)} per month. Subscribe to reserve a space and join the VIP queue.`;
+  }
 }
 
 function showError(message) {
@@ -368,11 +380,10 @@ function validateProfile(candidate) {
   if (!candidate.uid || candidate.uid.length > 15) return "Enter a user ID of 1–15 characters.";
   if (!candidate.plate || new TextEncoder().encode(candidate.plate).length > 15) return "Enter valid plate details (the normalized plate must fit in 15 bytes).";
   if (!PLATE_TYPES[candidate.plateType]) return "Choose a supported Tunisian plate type.";
-  if (!Number.isInteger(candidate.vt) || candidate.vt < 0) return "Choose your vehicle type from the project tree.";
-  if (candidate.pay === "card" && !candidate.card) return "Enter a card reference, not a card number.";
-  if (candidate.vip && (candidate.pay !== "card" || !candidate.card)) {
-    return "VIP demo membership requires a card reference. No payment is processed.";
+  if (!Number.isInteger(candidate.vt) || candidate.vt < 0 || candidate.vt >= ACTIVE_TYPE_COUNT) {
+    return "Choose your vehicle type from the project tree.";
   }
+  if (candidate.pay === "card" && !candidate.card) return "Enter a card reference, not a card number.";
   return "";
 }
 
@@ -388,6 +399,13 @@ function buildActionButton(label, endpoint, extra = {}, style = "secondary") {
 
 function renderStatus(status, grid) {
   const waiting = (status.vip_queue || 0) + (status.visitor_queue || 0);
+  if (typeof status.monthly_fee === "number") vipMonthlyFee = status.monthly_fee;
+  const subscribed = Boolean(status.subscribed);
+  if (profile.vip !== subscribed) {
+    profile.vip = subscribed;
+    saveProfile();
+  }
+  updateVipOffer();
   $("#free-count").textContent = String(status.free ?? "—");
   $("#queue-count").textContent = String(waiting);
   actionPanel.replaceChildren();
@@ -406,6 +424,7 @@ function renderStatus(status, grid) {
     edit.disabled = actionInProgress;
     edit.addEventListener("click", showSetup);
     actionPanel.append(edit);
+    addSubscriptionButton(subscribed);
     return;
   }
 
@@ -446,6 +465,16 @@ function renderStatus(status, grid) {
       statusSummary.textContent = "Parking status unavailable";
       statusMessage.textContent = "Refresh the map or contact the parking host.";
   }
+  addSubscriptionButton(subscribed);
+}
+
+function addSubscriptionButton(subscribed) {
+  buildActionButton(
+    subscribed ? "Cancel VIP subscription" : `Subscribe to VIP · ${money(vipMonthlyFee)}/month`,
+    subscribed ? "cancel-vip" : "subscribe",
+    { uid: profile.uid, plate: profile.plate },
+    subscribed ? "danger" : "secondary"
+  );
 }
 
 function money(amount) {
@@ -467,7 +496,7 @@ async function refresh() {
   }
   refreshing = true;
   try {
-    const status = await api("status", { plate: profile.plate });
+    const status = await api("status", { plate: profile.plate, uid: profile.uid });
     const grid = await api("grid", { plate: profile.plate });
     if (!Array.isArray(grid.blocks)) throw new Error("The parking server returned an invalid map.");
     setConnection(true);
@@ -489,6 +518,7 @@ async function refresh() {
 
 async function runAction(endpoint, extra) {
   if (actionInProgress) return;
+  if (endpoint === "cancel-vip" && !window.confirm("Cancel your VIP subscription?")) return;
   actionNotice = "";
   showError("");
   actionInProgress = true;
@@ -497,6 +527,16 @@ async function runAction(endpoint, extra) {
     const result = await api(endpoint, extra);
     if (!result || typeof result.ok !== "boolean") throw new Error("The parking host returned an invalid action response.");
     showToast(result.msg || (result.ok ? "Action completed." : "The action could not be completed."));
+    if (result.ok && result.code === "subscribed") {
+      profile.vip = true;
+      vipMonthlyFee = Number(result.monthly_fee) || vipMonthlyFee;
+      saveProfile();
+      updateVipOffer();
+    } else if (result.ok && result.code === "cancelled") {
+      profile.vip = false;
+      saveProfile();
+      updateVipOffer();
+    }
     if (!result.ok && result.code === "occupied") {
       actionNotice = "That space was just taken by another customer. The map has been refreshed; choose another free space.";
     } else if (!result.ok && result.code === "wrong") {
@@ -752,15 +792,33 @@ $("#tree-back").addEventListener("click", () => {
   renderTree();
 });
 
-setupForm.addEventListener("submit", (event) => {
+setupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const candidate = readSetupValues();
   const error = validateProfile(candidate);
   $("#setup-error").textContent = error;
   if (error) return;
-  profile = candidate;
-  saveProfile();
-  showParking();
+  const submit = setupForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    if (candidate.vip) {
+      const membership = await api("subscribe", { uid: candidate.uid, plate: candidate.plate });
+      if (!membership.ok) throw new Error(membership.msg || "Could not activate the VIP subscription.");
+      candidate.vip = true;
+      vipMonthlyFee = Number(membership.monthly_fee) || vipMonthlyFee;
+    } else if (profile?.vip) {
+      const membership = await api("cancel-vip", { uid: candidate.uid });
+      if (!membership.ok) throw new Error(membership.msg || "Could not cancel the VIP subscription.");
+      candidate.vip = false;
+    }
+    profile = candidate;
+    saveProfile();
+    showParking();
+  } catch (submitError) {
+    $("#setup-error").textContent = submitError.message || "Could not save your parking profile.";
+  } finally {
+    submit.disabled = false;
+  }
 });
 
 async function initialize() {
@@ -771,6 +829,14 @@ async function initialize() {
     if (profile) showParking();
     else showSetup();
     await loadTree();
+    const membership = await api("membership", { uid: profile?.uid || "" });
+    vipMonthlyFee = Number(membership.monthly_fee);
+    if (!Number.isFinite(vipMonthlyFee) || vipMonthlyFee < 0) throw new Error("The parking host returned an invalid VIP subscription price.");
+    if (profile) {
+      profile.vip = Boolean(membership.active);
+      saveProfile();
+    }
+    updateVipOffer();
   } catch (error) {
     setConnection(false);
     if (profile) showError(error.message || "Could not initialize the parking app.");

@@ -86,12 +86,12 @@
       <div class="field" id="card-field" hidden>
         <label for="card-reference">Card reference <span>*</span></label>
         <input id="card-reference" name="cardReference" type="text" maxlength="23" autocomplete="off" placeholder="Reference only — never enter a card number">
-        <small class="field-help">No payment is processed by this demo.</small>
+        <small class="field-help">Parking payment reference only; never enter a card number.</small>
       </div>
 
       <label class="check-option vip-option">
         <input id="vip" type="checkbox">
-        <span><strong>Enable VIP demo membership</strong><small>VIP customers can reserve a space. This demo does not take payment.</small></span>
+        <span><strong>VIP subscription</strong><small><span id="vip-offer">30.000 TND per month. Subscribe to reserve a space and join the VIP queue.</span> Cancel anytime from the parking map.</small></span>
       </label>
       <p class="form-error" id="setup-error" role="alert"></p>
       <div class="setup-actions">

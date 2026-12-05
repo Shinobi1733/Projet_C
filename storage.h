@@ -10,5 +10,7 @@ bool storage_load_config(const char *path, ParkConfig *cfg);   /* starts from de
 /* Binary file (history.dat): one fixed-size SessionRec per finished stay (fwrite/fread) */
 bool storage_append_history(const char *path, const SessionRec *rec);
 int storage_load_history(const char *path, ParkingManager *pm);   /* returns number of records */
+bool storage_save_subscriptions(const char *path, const ParkingManager *pm);
+int storage_load_subscriptions(const char *path, ParkingManager *pm); /* count, 0 if absent, -1 on error */
 
 #endif

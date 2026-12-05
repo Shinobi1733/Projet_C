@@ -23,6 +23,7 @@ typedef struct App {
     ParkConfig cfg;
     char cfg_path[512];
     char hist_path[512];
+    char subscriptions_path[512];
     GPtrArray *cells;                 /* one GtkButton per parking space */
     guint timer;
     bool web_ok;
@@ -405,14 +406,39 @@ static void refresh(App *app) {
                            pm->fvs, pm->favs, pm->fes, pm->faes);
     g_string_append_printf(t, "Vehicles inside the system: %d  (reserved %d, looking for a place %d, on a wrong place %d, security %d)\n",
                            park_vehicles_inside(pm), st.reserved, st.searching, st.wrong_place, st.security);
-    g_string_append_printf(t, "Finished stays: %d (%d with a security fee) | total revenue %.3f TND | average stay %.1f min\n",
+    g_string_append_printf(t, "Finished stays: %d (%d with a security fee) | total revenue incl. today's VIP accrual %.3f TND | average stay %.1f min\n",
                            st.exits_total, st.fined_sessions, st.revenue_total, st.avg_stay_min);
     g_string_append_printf(t, "Charged to credit cards at daily rollovers: %.3f TND\n", st.rollover_total);
     g_string_append_printf(t, "Pricing: offset %.3f TND + max(h, h x duration) with h = %.3f TND / hour. Security fee %.3f TND, tolerance %d min.\n\n",
                            pm->offset, pm->hour_price, pm->security_fee, pm->wrong_tolerance_min);
-    g_string_append(t, "Stays by vehicle type:\n");
-    for (int i = 0; i < VTYPE_TOTAL; i++)
-        if (st.by_type[i] > 0) g_string_append_printf(t, "   %-16s %d\n", vtype_name(i), st.by_type[i]);
+    g_string_append_printf(t, "VIP subscriptions: %d active | monthly fee %.3f TND | daily subscription revenue %.3f TND\n",
+                           st.vip_subscribers, app->cfg.vip_monthly_fee, st.vip_subscription_daily_revenue);
+    g_string_append(t, "Stays by vehicle type (current hierarchy):\n");
+    static const struct { const char *path; int first; } type_groups[] = {
+        { "2-wheeled > cycles > electric", 0 },
+        { "2-wheeled > cycles > manual", 2 },
+        { "2-wheeled > motocycles > electric", 4 },
+        { "2-wheeled > motocycles > normal (fuel)", 6 },
+        { "4-wheeled > light_cars > fuel_cars", 8 },
+        { "4-wheeled > light_cars > e_cars > hybrid", 10 },
+        { "4-wheeled > light_cars > e_cars > pure electric", 12 },
+        { "4-wheeled > heavy_cars > e_heavy > hybrid", 14 },
+        { "4-wheeled > heavy_cars > e_heavy > pure electric", 16 },
+        { "4-wheeled > heavy_cars > fuel_heavy", 18 }
+    };
+    for (size_t group = 0; group < G_N_ELEMENTS(type_groups); group++) {
+        int first = type_groups[group].first;
+        g_string_append_printf(t, "   %s: %s %d | %s %d\n", type_groups[group].path,
+                               vtype_name(first), st.by_type[first],
+                               vtype_name(first + 1), st.by_type[first + 1]);
+    }
+    bool has_legacy = false;
+    for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++) has_legacy |= st.by_type[i] > 0;
+    if (has_legacy) {
+        g_string_append(t, "   Legacy history types:\n");
+        for (int i = VTYPE_LEGACY_START; i < VTYPE_TOTAL; i++)
+            if (st.by_type[i] > 0) g_string_append_printf(t, "      %-28s %d\n", vtype_name(i), st.by_type[i]);
+    }
     gtk_label_set_text(GTK_LABEL(W("lbl_stats")), t->str);
     g_string_free(t, TRUE);
 }
@@ -424,7 +450,12 @@ static bool read_info(App *app, VehicleInfo *i) {
     snprintf(i->matricule, sizeof i->matricule, "%s", TXT("entry_entry_plate"));
     guint vt = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_vtype")));
     i->vehicule_type = vt < VTYPE_ACTIVE_COUNT ? (int)vt + VTYPE_ACTIVE_START : -1;
-    i->user_type = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_utype"))) == 1 ? USER_VIP : USER_NORMAL;
+    bool vip_selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(W("dropdown_utype"))) == 1;
+    if (vip_selected && !park_vip_is_active(app->pm, i->user_id)) {
+        say(app, "This user has no active VIP subscription. Subscribe using the customer web app first.");
+        return false;
+    }
+    i->user_type = vip_selected ? USER_VIP : USER_NORMAL;
     i->user_state = gtk_check_button_get_active(GTK_CHECK_BUTTON(W("chk_access"))) ? USER_ACCESSIBILITY : USER_STANDARD;
     i->has_phone = gtk_check_button_get_active(GTK_CHECK_BUTTON(W("chk_phone")));
     i->accepts_terms = gtk_check_button_get_active(GTK_CHECK_BUTTON(W("chk_terms")));
@@ -582,6 +613,7 @@ static void cfg_to_widgets(App *app) {
     gtk_editable_set_text(GTK_EDITABLE(W("cfg_accvis_ids")), app->cfg.acc_vis_ids);
     set_num(app, "cfg_offset", "%.3f", app->cfg.offset);
     set_num(app, "cfg_hour", "%.3f", app->cfg.hour_price);
+    set_num(app, "cfg_vip_fee", "%.3f", app->cfg.vip_monthly_fee);
     set_num(app, "cfg_vipq", "%.0f", app->cfg.vip_queue_cap);
     set_num(app, "cfg_visq", "%.0f", app->cfg.visitor_queue_cap);
     set_num(app, "cfg_lanes", "%.0f", app->cfg.lanes);
@@ -596,6 +628,7 @@ static void cfg_msg(App *app, const char *m) { gtk_label_set_text(GTK_LABEL(W("l
 static void read_pricing(App *app, ParkConfig *c) {
     c->offset = atof(TXT("cfg_offset"));
     c->hour_price = atof(TXT("cfg_hour"));
+    c->vip_monthly_fee = atof(TXT("cfg_vip_fee"));
     c->vip_queue_cap = atoi(TXT("cfg_vipq"));
     c->visitor_queue_cap = atoi(TXT("cfg_visq"));
     c->lanes = atoi(TXT("cfg_lanes"));
@@ -647,7 +680,10 @@ static void on_apply_layout(GtkButton *b, gpointer data) {
     if (!n) { cfg_msg(app, "Could not build the parking."); return; }
     n->time_shift = app->pm->time_shift;
     park_set_history_file(n, app->hist_path);
+    park_set_subscriptions_file(n, app->subscriptions_path);
     storage_load_history(app->hist_path, n);
+    if (storage_load_subscriptions(app->subscriptions_path, n) < 0)
+        cfg_msg(app, "Could not load VIP subscription data.");
     park_free(app->pm);
     app->pm = n;
     app->cfg = c;
@@ -728,6 +764,7 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
     g_mkdir_with_parents(dir, 0755);
     snprintf(app->cfg_path, sizeof app->cfg_path, "%s%sparking.cfg", dir, G_DIR_SEPARATOR_S);
     snprintf(app->hist_path, sizeof app->hist_path, "%s%shistory.dat", dir, G_DIR_SEPARATOR_S);
+    snprintf(app->subscriptions_path, sizeof app->subscriptions_path, "%s%svip-subscriptions.txt", dir, G_DIR_SEPARATOR_S);
     g_free(dir);
 
     /* 3. configuration + parking */
@@ -739,7 +776,10 @@ void ui_activate(GtkApplication *gapp, gpointer user_data) {
         first_run = true;
     }
     park_set_history_file(app->pm, app->hist_path);
+    park_set_subscriptions_file(app->pm, app->subscriptions_path);
     storage_load_history(app->hist_path, app->pm);
+    if (storage_load_subscriptions(app->subscriptions_path, app->pm) < 0)
+        g_warning("Could not load VIP subscriptions from %s", app->subscriptions_path);
 
     /* 4. vehicle-type dropdown: only leaf types from the current hierarchy */
     const char *names[VTYPE_ACTIVE_COUNT + 1];

@@ -245,12 +245,39 @@ int main(void) {
     ParkConfig cfg;
     park_config_default(&cfg);
     CHECK(park_config_validate(&cfg, msg, sizeof msg) == CFG_OK);
+    CHECK(cfg.vip_monthly_fee == 30.0);
     ParkConfig bad2 = cfg; bad2.n_vip_acc = 0; bad2.n_vis_acc = 1;
     CHECK(park_config_validate(&bad2, msg, sizeof msg) == CFG_WARN_ACCESS);
+    ParkConfig bad_fee = cfg; bad_fee.vip_monthly_fee = -1;
+    CHECK(park_config_validate(&bad_fee, msg, sizeof msg) == CFG_ERR);
     CHECK(storage_save_config("/tmp/t.cfg", &cfg));
     ParkConfig back;
     CHECK(storage_load_config("/tmp/t.cfg", &back) && back.num_blocks == 2 && back.security_fee == 10.0 &&
-          back.wrong_tolerance_min == 5 && back.hour_price == cfg.hour_price);
+          back.wrong_tolerance_min == 5 && back.hour_price == cfg.hour_price &&
+          back.vip_monthly_fee == cfg.vip_monthly_fee);
+    ParkingManager *pm_vip = make(1, 4, 0, 1, 1);
+    CHECK(pm_vip && pm_vip->vip_monthly_fee == 30.0);
+    CHECK(park_vip_subscribe(pm_vip, "vip-user", "VIP-PLATE") &&
+          park_vip_subscribe(pm_vip, "vip-user-2", "VIP-PLATE-2"));
+    CHECK(park_vip_is_active(pm_vip, "vip-user") && park_vip_subscriber_count(pm_vip) == 2);
+    CHECK(park_vip_subscribe(pm_vip, "vip-user", "NEW-PLATE") && park_vip_subscriber_count(pm_vip) == 2);
+    park_stats(pm_vip, &st);
+    CHECK(st.vip_subscribers == 2 && NEAR(st.vip_subscription_daily_revenue, 2.0) &&
+          NEAR(st.revenue_today, 2.0));
+    ParkConfig vip_price_cfg;
+    park_config_default(&vip_price_cfg);
+    vip_price_cfg.vip_monthly_fee = 45.0;
+    park_apply_pricing(pm_vip, &vip_price_cfg);
+    park_stats(pm_vip, &st);
+    CHECK(NEAR(st.vip_subscription_daily_revenue, 3.0) && NEAR(st.revenue_today, 3.0));
+    CHECK(storage_save_subscriptions("/tmp/t-vip.txt", pm_vip));
+    ParkingManager *pm_vip_loaded = make(1, 4, 0, 1, 1);
+    CHECK(storage_load_subscriptions("/tmp/t-vip.txt", pm_vip_loaded) == 2);
+    CHECK(park_vip_is_active(pm_vip_loaded, "vip-user") && park_vip_subscriber_count(pm_vip_loaded) == 2);
+    CHECK(park_vip_cancel(pm_vip_loaded, "vip-user") && !park_vip_is_active(pm_vip_loaded, "vip-user"));
+    CHECK(!park_vip_cancel(pm_vip_loaded, "vip-user") && park_vip_subscriber_count(pm_vip_loaded) == 1);
+    park_free(pm_vip_loaded);
+    park_free(pm_vip);
     remove("/tmp/t.hist");
     park_set_history_file(pm, "/tmp/t.hist");
     VehicleInfo h1 = info("h1", "HIST-1", USER_NORMAL, USER_STANDARD, false, false);
@@ -287,11 +314,36 @@ int main(void) {
     char migrated_magic[8] = { 0 };
     CHECK(legacy_file && fread(migrated_magic, sizeof migrated_magic, 1, legacy_file) == 1);
     if (legacy_file) fclose(legacy_file);
-    CHECK(!memcmp(migrated_magic, "SPHIST03", sizeof migrated_magic));
+    CHECK(!memcmp(migrated_magic, "SPHIST04", sizeof migrated_magic));
     ParkingManager *pm_migrated = make(1, 4, 0, 1, 1);
     CHECK(storage_load_history("/tmp/t3.hist", pm_migrated) == 2);
     park_stats(pm_migrated, &st);
     CHECK(st.by_type[VTYPE_LEGACY_START + 7] == 1 && st.by_type[0] == 1);
+
+    FILE *v3_file = fopen("/tmp/t4.hist", "wb");
+    CHECK(v3_file != NULL);
+    const char v3_magic[8] = { 'S', 'P', 'H', 'I', 'S', 'T', '0', '3' };
+    legacy_rec.vehicule_type = 17; /* old active type index 2 + 15 */
+    CHECK(fwrite(v3_magic, sizeof v3_magic, 1, v3_file) == 1);
+    CHECK(fwrite(&legacy_rec, sizeof legacy_rec, 1, v3_file) == 1);
+    legacy_rec.vehicule_type = 7; /* old legacy type index */
+    CHECK(fwrite(&legacy_rec, sizeof legacy_rec, 1, v3_file) == 1);
+    CHECK(fclose(v3_file) == 0);
+    ParkingManager *pm_v3 = make(1, 4, 0, 1, 1);
+    CHECK(storage_load_history("/tmp/t4.hist", pm_v3) == 2);
+    park_stats(pm_v3, &st);
+    CHECK(st.by_type[2] == 1 && st.by_type[VTYPE_LEGACY_START + 7] == 1);
+    legacy_rec.vehicule_type = 0;
+    CHECK(storage_append_history("/tmp/t4.hist", &legacy_rec));
+    v3_file = fopen("/tmp/t4.hist", "rb");
+    memset(migrated_magic, 0, sizeof migrated_magic);
+    CHECK(v3_file && fread(migrated_magic, sizeof migrated_magic, 1, v3_file) == 1);
+    if (v3_file) fclose(v3_file);
+    CHECK(!memcmp(migrated_magic, "SPHIST04", sizeof migrated_magic));
+    ParkingManager *pm_v3_migrated = make(1, 4, 0, 1, 1);
+    CHECK(storage_load_history("/tmp/t4.hist", pm_v3_migrated) == 3);
+    park_stats(pm_v3_migrated, &st);
+    CHECK(st.by_type[2] == 1 && st.by_type[0] == 1 && st.by_type[VTYPE_LEGACY_START + 7] == 1);
 
     /* an old / corrupted history file must never crash the app: it is moved aside */
     FILE *junk = fopen("/tmp/t2.hist", "wb");
@@ -308,6 +360,8 @@ int main(void) {
     park_free(pm3);
     park_free(pm_migrated);
     park_free(pm_legacy);
+    park_free(pm_v3_migrated);
+    park_free(pm_v3);
 
     /* journal is a stack: newest first, and non-destructive */
     int seen = 0;
@@ -320,6 +374,8 @@ int main(void) {
     park_free(pm2);
     park_free(pm);
     remove("/tmp/t3.hist");
+    remove("/tmp/t-vip.txt");
+    remove("/tmp/t4.hist");
     vtype_shutdown();
     printf("OK - %d checks passed\n", checks);
     return 0;

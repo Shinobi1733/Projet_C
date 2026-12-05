@@ -1,4 +1,5 @@
 #include "web.h"
+#include "storage.h"
 #include "vtype.h"
 #include <stdio.h>
 #include <string.h>
@@ -50,12 +51,12 @@ static const char *P(GHashTable *q, const char *k) {
     return v ? v : "";
 }
 
-static void read_info(GHashTable *q, VehicleInfo *i) {
+static void read_info(ParkingManager *pm, GHashTable *q, VehicleInfo *i) {
     memset(i, 0, sizeof *i);
     snprintf(i->user_id, sizeof i->user_id, "%s", P(q, "uid"));
     snprintf(i->matricule, sizeof i->matricule, "%s", P(q, "plate"));
     i->vehicule_type = *P(q, "vt") ? atoi(P(q, "vt")) : -1;
-    i->user_type = !strcmp(P(q, "vip"), "1") ? USER_VIP : USER_NORMAL;
+    i->user_type = park_vip_is_active(pm, i->user_id) ? USER_VIP : USER_NORMAL;
     i->user_state = !strcmp(P(q, "acc"), "1") ? USER_ACCESSIBILITY : USER_STANDARD;
     i->accepts_terms = !strcmp(P(q, "terms"), "1");
     i->has_phone = true;                                   /* the customer uses the phone app */
@@ -63,9 +64,65 @@ static void read_info(GHashTable *q, VehicleInfo *i) {
 }
 
 /* ------------------------------------------------------------------ endpoints */
+static void api_membership(ParkingManager *pm, GHashTable *q, GString *out) {
+    g_string_append_printf(out, "{\"active\":%s,\"monthly_fee\":%.3f}",
+                           park_vip_is_active(pm, P(q, "uid")) ? "true" : "false",
+                           pm->vip_monthly_fee);
+}
+
+static void api_subscribe(ParkingManager *pm, GHashTable *q, GString *out) {
+    const char *uid = P(q, "uid");
+    const char *plate = P(q, "plate");
+    char previous_plate[PLATE_LEN] = "";
+    bool was_active = false;
+    for (unsigned i = 0; i < list_size(pm->vip_subscriptions); i++) {
+        const VipSubscription *sub = list_get(pm->vip_subscriptions, i);
+        if (!strcmp(sub->user_id, uid)) {
+            was_active = true;
+            snprintf(previous_plate, sizeof previous_plate, "%s", sub->matricule);
+            break;
+        }
+    }
+    if (!park_vip_subscribe(pm, uid, plate)) {
+        js_reply(out, false, "Enter a valid user ID and vehicle plate.", "invalid");
+        return;
+    }
+    if (!storage_save_subscriptions(pm->subscriptions_path, pm)) {
+        if (was_active) park_vip_subscribe(pm, uid, previous_plate);
+        else park_vip_cancel(pm, uid);
+        js_reply(out, false, "Could not save your VIP subscription. Please try again.", "storage");
+        return;
+    }
+    g_string_append_printf(out, "{\"ok\":true,\"code\":\"subscribed\",\"msg\":\"VIP subscription active at %.3f TND per month.\","
+                               "\"active\":true,\"monthly_fee\":%.3f}",
+                           pm->vip_monthly_fee, pm->vip_monthly_fee);
+}
+
+static void api_cancel_subscription(ParkingManager *pm, GHashTable *q, GString *out) {
+    const char *uid = P(q, "uid");
+    char previous_plate[PLATE_LEN] = "";
+    for (unsigned i = 0; i < list_size(pm->vip_subscriptions); i++) {
+        const VipSubscription *sub = list_get(pm->vip_subscriptions, i);
+        if (!strcmp(sub->user_id, uid)) {
+            snprintf(previous_plate, sizeof previous_plate, "%s", sub->matricule);
+            break;
+        }
+    }
+    if (!park_vip_cancel(pm, uid)) {
+        js_reply(out, false, "No active VIP subscription was found.", "not_subscribed");
+        return;
+    }
+    if (!storage_save_subscriptions(pm->subscriptions_path, pm)) {
+        park_vip_subscribe(pm, uid, previous_plate);
+        js_reply(out, false, "Could not save your cancellation. Please try again.", "storage");
+        return;
+    }
+    js_reply(out, true, "VIP subscription cancelled.", "cancelled");
+}
+
 static void api_signin(ParkingManager *pm, GHashTable *q, GString *out) {
     VehicleInfo info;
-    read_info(q, &info);
+    read_info(pm, q, &info);
     vehicule *v;
     switch (park_check_in(pm, &info, &v)) {
         case ENQ_OK: js_reply(out, true, "You joined the queue.", "queued"); break;
@@ -79,7 +136,7 @@ static void api_signin(ParkingManager *pm, GHashTable *q, GString *out) {
 
 static void api_reserve(ParkingManager *pm, GHashTable *q, GString *out) {
     VehicleInfo info;
-    read_info(q, &info);
+    read_info(pm, q, &info);
     vehicule *v;
     switch (park_reserve(pm, &info, NULL, &v)) {
         case RES_OK: js_reply(out, true, "Place reserved: billing has started.", "reserved"); break;
@@ -94,8 +151,10 @@ static void api_status(ParkingManager *pm, GHashTable *q, GString *out) {
     ParkStats st;
     park_stats(pm, &st);
     vehicule *v = park_find(pm, P(q, "plate"));
-    g_string_append_printf(out, "{\"found\":%s,\"free\":%d,\"vip_queue\":%d,\"visitor_queue\":%d",
-                           v ? "true" : "false", st.free_total, st.vip_queue, st.visitor_queue);
+    g_string_append_printf(out, "{\"found\":%s,\"free\":%d,\"vip_queue\":%d,\"visitor_queue\":%d,\"subscribed\":%s,"
+                               "\"monthly_fee\":%.3f",
+                           v ? "true" : "false", st.free_total, st.vip_queue, st.visitor_queue,
+                           park_vip_is_active(pm, P(q, "uid")) ? "true" : "false", pm->vip_monthly_fee);
     if (v) {
         char id[SPACE_ID_LEN] = "-";
         if (v->chosen_space) park_space_id(&pm->blocks[v->chosen_space->block_idx], v->chosen_space, id);
@@ -215,6 +274,9 @@ static void handle_request(GSocketConnection *conn, const char *request) {
         const char *ep = target + 5;
         GString *out = g_string_new(NULL);
         if (!strcmp(ep, "tree")) { char *j = vtype_json(); g_string_append(out, j ? j : "null"); free(j); }
+        else if (!strcmp(ep, "membership")) api_membership(pm, params, out);
+        else if (!strcmp(ep, "subscribe")) api_subscribe(pm, params, out);
+        else if (!strcmp(ep, "cancel-vip")) api_cancel_subscription(pm, params, out);
         else if (!strcmp(ep, "signin")) api_signin(pm, params, out);
         else if (!strcmp(ep, "reserve")) api_reserve(pm, params, out);
         else if (!strcmp(ep, "status")) api_status(pm, params, out);
