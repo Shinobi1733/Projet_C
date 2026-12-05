@@ -1,24 +1,24 @@
 #ifndef PROJET_C_VTYPE_H
 #define PROJET_C_VTYPE_H
 
-/*
- * Vehicle types (car_type.md / Chapitre 8).
- * The names live in ONE constant sorted array; the binary search tree (bst.h) stores only the
- * INDEX of each name. A customer walks the tree from the root and, at each node, either says
- * "this is my type" or goes to the left (alphabetically before) / right (after) child.
- */
+/* Active vehicle types follow the hierarchy in car_type.md. */
 #include "bst.h"
 
-#define VTYPE_MAX 15
+#define VTYPE_ACTIVE_COUNT 20
+#define VTYPE_ACTIVE_START 0
+#define VTYPE_MAX VTYPE_ACTIVE_COUNT
+#define VTYPE_LEGACY_START VTYPE_MAX
+#define VTYPE_LEGACY_COUNT 15
+#define VTYPE_TOTAL (VTYPE_MAX + VTYPE_LEGACY_COUNT)
 
-void vtype_init(void);                       /* builds the BST once (called lazily) */
+void vtype_init(void);
 void vtype_shutdown(void);
-int vtype_count(void);
-const char *vtype_name(int id);              /* "Unknown" if out of range */
+int vtype_count(void);                       /* selectable types in the project hierarchy */
+const char *vtype_name(int id);              /* includes legacy names for stored history */
 bst_tree vtype_root(void);
 unsigned vtype_height(void);
-void vtype_foreach(bst_visit_fn fn, void *user_data);     /* infix = alphabetical order */
-/* Whole tree as JSON {"id":7,"name":"Minivan","l":{...},"r":{...}} - caller frees. */
+void vtype_foreach(bst_visit_fn fn, void *user_data);
+/* Hierarchical vehicle taxonomy as JSON; caller frees. */
 char *vtype_json(void);
 
 #endif

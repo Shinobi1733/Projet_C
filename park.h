@@ -18,6 +18,7 @@
 #include "list.h"
 #include "stack.h"
 #include "tree.h"
+#include "vtype.h"
 
 #define ID_LEN        16
 #define PLATE_LEN     16
@@ -105,6 +106,7 @@ typedef struct ParkConfig {
     char acc_vis_ids[IDS_LEN];
     double offset;                     /* fixed fee charged at the start (TND)  */
     double hour_price;                 /* price of one hour (TND)               */
+    double vip_monthly_fee;             /* VIP subscription price (TND / month)  */
     int vip_queue_cap, visitor_queue_cap;
     int lanes;                         /* 2 or 3 entry lanes                     */
     int reserve_timeout_min;           /* reservation expires after n minutes    */
@@ -154,9 +156,11 @@ typedef struct ParkStats {
     double occupancy_pct;
     int exits_total;
     double revenue_total, revenue_today, avg_stay_min;
+    int vip_subscribers;
+    double vip_subscription_daily_revenue;
     double rollover_total;             /* card charges taken at daily rollovers */
     int fined_sessions;
-    int by_type[16];                  /* stays per vehicle type id */
+    int by_type[VTYPE_TOTAL];          /* stays per current or legacy vehicle type id */
 } ParkStats;
 
 /* --------------------------------------------------------- the manager */
@@ -179,9 +183,10 @@ typedef struct ParkingManager {
     tree *registry;                    /* BST of every vehicle currently in the system, key = plate */
     list *reservations;                /* VIP reservations waiting for clock-in (module A) */
     list *history;                     /* SessionRec* of finished stays */
+    list *vip_subscriptions;           /* VipSubscription* keyed by user id */
     stack *journal;                    /* JournalEntry* (newest on top)  (module C) */
 
-    double offset, hour_price;
+    double offset, hour_price, vip_monthly_fee;
     double security_fee;
     int reserve_timeout_min, wrong_tolerance_min;
     time_t day_start;                  /* midnight of the current billing day */
@@ -190,7 +195,13 @@ typedef struct ParkingManager {
     long time_shift;                   /* simulated clock (seconds added to time()) */
     bool access_alert;                 /* fewer than 2 accessibility spaces -> call 199 */
     char history_path[512];            /* "" = do not persist */
+    char subscriptions_path[512];
 } ParkingManager;
+
+typedef struct VipSubscription {
+    char user_id[ID_LEN];
+    char matricule[PLATE_LEN];
+} VipSubscription;
 
 /* ------------------------------------------------------------ results */
 typedef struct VehicleInfo {
@@ -214,7 +225,12 @@ void park_free(ParkingManager *pm);
 void park_apply_pricing(ParkingManager *pm, const ParkConfig *cfg);   /* live-editable settings */
 void park_set_prices(ParkingManager *pm, double offset, double hour_price);   /* splits the billing segments */
 void park_set_history_file(ParkingManager *pm, const char *path);
+void park_set_subscriptions_file(ParkingManager *pm, const char *path);
 void park_history_add(ParkingManager *pm, const SessionRec *rec);     /* also used when loading */
+bool park_vip_is_active(const ParkingManager *pm, const char *user_id);
+int park_vip_subscriber_count(const ParkingManager *pm);
+bool park_vip_subscribe(ParkingManager *pm, const char *user_id, const char *plate);
+bool park_vip_cancel(ParkingManager *pm, const char *user_id);
 
 time_t park_now(const ParkingManager *pm);
 void park_advance_time(ParkingManager *pm, long seconds);             /* demo / tests */

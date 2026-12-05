@@ -759,7 +759,7 @@ static void stat_visit(void *data, void *user) {
     if (r->flags & SESS_FINED) c->st->fined_sessions++;
     if (same_day((time_t)r->out, c->now)) c->st->revenue_today += r->amount - r->paid_before;
     c->total_min += (double)(r->out - r->in) / 60.0;
-    if (r->vehicule_type >= 0 && r->vehicule_type < 16) c->st->by_type[r->vehicule_type]++;
+    if (r->vehicule_type >= 0 && r->vehicule_type < VTYPE_TOTAL) c->st->by_type[r->vehicule_type]++;
 }
 
 static void state_count(void *data, void *user) {
@@ -790,6 +790,10 @@ void park_stats(const ParkingManager *pm, ParkStats *st) {
     list_foreach(pm->history, stat_visit, &ctx);
     st->avg_stay_min = st->exits_total ? ctx.total_min / st->exits_total : 0.0;
     st->revenue_total += pm->prepaid_live;                 /* card charges of vehicles still inside */
+    st->vip_subscribers = park_vip_subscriber_count(pm);
+    st->vip_subscription_daily_revenue = st->vip_subscribers * pm->vip_monthly_fee / 30.0;
+    st->revenue_today += st->vip_subscription_daily_revenue;
+    st->revenue_total += st->vip_subscription_daily_revenue;
     st->rollover_total = pm->rollover_total;
 }
 
@@ -806,6 +810,7 @@ void park_config_default(ParkConfig *cfg) {
     cfg->n_vis_acc = 2;
     cfg->offset = 2.0;
     cfg->hour_price = 0.5;
+    cfg->vip_monthly_fee = 30.0;
     cfg->vip_queue_cap = 10;
     cfg->visitor_queue_cap = 20;
     cfg->lanes = 3;
@@ -850,7 +855,10 @@ CfgStatus park_config_validate(const ParkConfig *cfg, char *msg, size_t len) {
     }
     if (cfg->n_vip_std < 0 || cfg->n_vip_acc < 0 || cfg->n_vis_acc < 0) FAIL("Space counts cannot be negative.");
     if (cfg->n_vip_std + cfg->n_vip_acc + cfg->n_vis_acc > total) FAIL("More special spaces than spaces in the grid.");
-    if (cfg->offset < 0 || cfg->hour_price < 0 || cfg->security_fee < 0) FAIL("Prices cannot be negative.");
+    if (!isfinite(cfg->offset) || !isfinite(cfg->hour_price) || !isfinite(cfg->security_fee) ||
+        !isfinite(cfg->vip_monthly_fee) || cfg->offset < 0 || cfg->hour_price < 0 ||
+        cfg->security_fee < 0 || cfg->vip_monthly_fee < 0)
+        FAIL("Prices must be finite and cannot be negative.");
     if (cfg->vip_queue_cap < 1 || cfg->visitor_queue_cap < 1) FAIL("Queue capacities must be at least 1.");
     if (cfg->lanes < 2 || cfg->lanes > 3) FAIL("The parking entrance has 2 or 3 lanes.");
     if (cfg->reserve_timeout_min < 1 || cfg->wrong_tolerance_min < 1) FAIL("Timeouts must be at least 1 minute.");
@@ -898,6 +906,7 @@ static void layout_spaces(ParkingManager *pm, const ParkConfig *cfg) {
 
 void park_apply_pricing(ParkingManager *pm, const ParkConfig *cfg) {
     park_set_prices(pm, cfg->offset, cfg->hour_price);
+    pm->vip_monthly_fee = cfg->vip_monthly_fee;
     pm->vip_queue_cap = cfg->vip_queue_cap;
     pm->visitor_queue_cap = cfg->visitor_queue_cap;
     pm->reserve_timeout_min = cfg->reserve_timeout_min;
@@ -921,6 +930,54 @@ void park_set_history_file(ParkingManager *pm, const char *path) {
     snprintf(pm->history_path, sizeof pm->history_path, "%s", path ? path : "");
 }
 
+void park_set_subscriptions_file(ParkingManager *pm, const char *path) {
+    snprintf(pm->subscriptions_path, sizeof pm->subscriptions_path, "%s", path ? path : "");
+}
+
+static VipSubscription *find_subscription(const ParkingManager *pm, const char *user_id) {
+    if (!pm || !user_id || !*user_id) return NULL;
+    for (unsigned i = 0; i < list_size(pm->vip_subscriptions); i++) {
+        VipSubscription *sub = list_get(pm->vip_subscriptions, i);
+        if (!strcmp(sub->user_id, user_id)) return sub;
+    }
+    return NULL;
+}
+
+bool park_vip_is_active(const ParkingManager *pm, const char *user_id) {
+    return find_subscription(pm, user_id) != NULL;
+}
+
+int park_vip_subscriber_count(const ParkingManager *pm) {
+    return pm ? (int)list_size(pm->vip_subscriptions) : 0;
+}
+
+bool park_vip_subscribe(ParkingManager *pm, const char *user_id, const char *plate) {
+    if (!pm || !user_id || !plate || !*user_id || !*plate ||
+        strlen(user_id) >= ID_LEN || strlen(plate) >= PLATE_LEN ||
+        strpbrk(user_id, "\t\r\n") || strpbrk(plate, "\t\r\n")) return false;
+    VipSubscription *existing = find_subscription(pm, user_id);
+    if (existing) {
+        snprintf(existing->matricule, sizeof existing->matricule, "%s", plate);
+        return true;
+    }
+    VipSubscription *sub = calloc(1, sizeof *sub);
+    if (!sub) return false;
+    snprintf(sub->user_id, sizeof sub->user_id, "%s", user_id);
+    snprintf(sub->matricule, sizeof sub->matricule, "%s", plate);
+    if (!list_push_back(pm->vip_subscriptions, sub)) {
+        free(sub);
+        return false;
+    }
+    return true;
+}
+
+bool park_vip_cancel(ParkingManager *pm, const char *user_id) {
+    VipSubscription *sub = find_subscription(pm, user_id);
+    if (!sub || !list_remove_ptr(pm->vip_subscriptions, sub)) return false;
+    free(sub);
+    return true;
+}
+
 ParkingManager *park_new(const ParkConfig *cfg) {
     char msg[128];
     if (cfg == NULL || park_config_validate(cfg, msg, sizeof msg) == CFG_ERR) return NULL;
@@ -934,9 +991,10 @@ ParkingManager *park_new(const ParkConfig *cfg) {
     pm->registry = tree_new(vehicle_cmp);
     pm->reservations = list_new();
     pm->history = list_new();
+    pm->vip_subscriptions = list_new();
     pm->journal = stack_new();
     if (!pm->blocks || !pm->vip_queue || !pm->visitor_queue || !pm->registry ||
-        !pm->reservations || !pm->history || !pm->journal) { park_free(pm); return NULL; }
+        !pm->reservations || !pm->history || !pm->vip_subscriptions || !pm->journal) { park_free(pm); return NULL; }
 
     for (int i = 0; i < cfg->num_blocks; i++) {
         pm->blocks[i] = create_block(cfg->blocks[i].letter, cfg->blocks[i].lines, cfg->blocks[i].cols);
@@ -947,6 +1005,7 @@ ParkingManager *park_new(const ParkConfig *cfg) {
     }
     pm->offset = cfg->offset;
     pm->hour_price = cfg->hour_price;
+    pm->vip_monthly_fee = cfg->vip_monthly_fee;
     park_apply_pricing(pm, cfg);
     pm->day_start = midnight_after(time(NULL));
     layout_spaces(pm, cfg);
@@ -975,6 +1034,7 @@ void park_free(ParkingManager *pm) {
     list_free(pm->reservations);
     tree_free(pm->registry);
     list_free(pm->history);
+    list_free(pm->vip_subscriptions);
     stack_free(pm->journal);
     for (int i = 0; i < pm->num_blocks; i++) free_block(&pm->blocks[i]);
     free(pm->blocks);
